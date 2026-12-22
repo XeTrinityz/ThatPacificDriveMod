@@ -16,6 +16,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 #include <windows.h>
@@ -26,14 +27,19 @@
 #include "game/inventory.h"
 #include "pages/common.h"
 #include "tpdm.h"
+#include "ui/icons.h"
 #include "xt/core/log.h"
+#include "xt/features/browser.h"
 #include "xt/features/ticker.h"
 
 namespace tpdm::pages::stash
 {
     namespace
     {
-        // What a stack's row acts on, as last read.
+        using xt::Browser;
+        namespace browse = xt::browse;
+
+        // What a stack's entry acts on, as last read.
         struct Target
         {
             engine::Weak container;
@@ -58,7 +64,7 @@ namespace tpdm::pages::stash
             Target target;
         };
 
-        // In the order of the Place row. Your hands show with the backpack, and every garage locker together.
+        // In the order of the tab's categories. Your hands show with the backpack, and every garage locker together.
         enum Place
         {
             Backpack,
@@ -68,9 +74,10 @@ namespace tpdm::pages::stash
             CurrencyPlace,
         };
         constexpr const char* PlaceNames[] = {"Backpack", "Trunk", "Garage Lockers", "Parts Lockers", "Currencies"};
-        constexpr const char* Nothing[] = {"Nothing in your backpack", "Nothing in the trunk", "Nothing in the garage lockers",
-            "Nothing in the parts lockers", "Load a save first"};
-        static_assert(std::size(PlaceNames) == CurrencyPlace + 1 && std::size(Nothing) == CurrencyPlace + 1);
+        constexpr const char* PlaceGlyphs[] = {"backpack", "car", "crate", "wrench", "coin"};
+        constexpr const char* PlaceTones[] = {"emerald", "blue", "amber", "cyan", "purple"};
+        static_assert(std::size(PlaceNames) == CurrencyPlace + 1 && std::size(PlaceGlyphs) == CurrencyPlace + 1 &&
+                      std::size(PlaceTones) == CurrencyPlace + 1);
 
         // One place items are kept, as last read.
         struct Box
@@ -78,7 +85,7 @@ namespace tpdm::pages::stash
             Place place;
             std::string key;
             std::string name;
-            // The help its rows show.
+            // Where it is, for its entries' longer text.
             const char* in;
             engine::Weak container;
             // Items can be added and taken out. Your hands and the parts lockers are only shown.
@@ -98,7 +105,7 @@ namespace tpdm::pages::stash
             // Mechanic XP only has the game's placeholder, so it shows the mechanic kit.
             const char* icon;
         };
-        // In the order the Currencies section lists them. The names are the game's own.
+        // In the order the Currencies category lists them. The names are the game's own.
         constexpr CurrencyInfo Currencies[] = {
             {"stable", "Stable Energy", "From the Outer Zone. Research spends it.",
                 "CurrencyArchetype /Game/Systems/Spawning/Anchors/CA_AnchorJuice_Stable.CA_AnchorJuice_Stable",
@@ -124,80 +131,61 @@ namespace tpdm::pages::stash
             return hundredths % 100 ? std::format("{:.2f}", hundredths / Hundredths) : std::to_string(hundredths / 100);
         }
 
-        // What the game thread read last, for the menu.
-        std::mutex lock;
-        std::vector<Box> latest;
-        // Each currency's amount, empty before a save is loaded.
-        std::vector<int64_t> amounts;
-        uint64_t version = 0;
-        // When the menu last listed the tab. Reading stops a second after it stops.
-        std::atomic<uint64_t> askedAt = 0;
-        // Game thread.
-        uint64_t nextRead = 0;
-
-        // A stack's row and its options.
-        struct StackRows
+        // A stack as the tab lists it.
+        struct Listed
         {
-            std::shared_ptr<Target> target = std::make_shared<Target>();
-            std::unique_ptr<Readout> row;
-            std::unique_ptr<TextField> count;
-            std::unique_ptr<Button> add;
-            std::unique_ptr<Button> fill;
-            std::unique_ptr<Button> take;
-            std::unique_ptr<Button> remove;
-            std::unique_ptr<Button> repair;
-            // In the order of inventory::Gauge.
-            std::unique_ptr<TextField> gauges[4];
+            Target target;
+            // Its container's name, like Locker 2.
+            std::string box;
+            // Items can be added and taken out.
+            bool editable = false;
+            bool locker = false;
         };
 
-        // A box's rows, made the first time it shows. Kept for as long as the menu runs, since it may still hold them.
-        struct BoxRows
-        {
-            std::shared_ptr<engine::Weak> container = std::make_shared<engine::Weak>();
-            std::unique_ptr<Readout> count;
-            std::unique_ptr<Group> tidy;
-            std::unique_ptr<Button> sort;
-            std::unique_ptr<Button> empty;
-            std::deque<StackRows> stacks;
-        };
+        // An entry's key is its container's number from 1 in the high half and its stack's from 1 in the low half. The
+        // currencies take a container number of their own.
+        constexpr uint64_t CurrencyBox = 0xFFFF;
 
-        // A currency's row and its options.
-        struct CurrencyRows
+        uint64_t KeyOf(uint64_t box, size_t index)
         {
-            std::unique_ptr<Readout> row;
-            std::unique_ptr<TextField> set;
-            std::unique_ptr<Button> add;
-            int64_t amount = 0;
-        };
-
-        // Render thread.
-        std::array<CurrencyRows, std::size(Currencies)> currencyRows;
-        std::map<std::string, BoxRows> pool;
-        std::vector<catalog::Section> sections;
-        uint64_t built = 0;
-        Button* emptyAll = nullptr;
-        Choice* placeRow = nullptr;
-        // Says why the list under Find is empty, since the tab's own message only shows with no rows at all.
-        std::unique_ptr<Readout> nothingRow;
-        // What the Search row holds, and lower case for matching.
-        std::string typed;
-        std::string search;
-        // What the sections were last built for.
-        int builtPlace = -1;
-        std::string builtSearch;
-
-        std::string Lower(std::string_view text)
-        {
-            std::string out(text);
-            for (auto& c : out)
-                c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            return out;
+            return box << 32 | (index + 1);
         }
 
-        // A stack's count and the state of its first item, like "x3, Durability 80%".
-        std::string Describe(int32_t count, const inventory::State& state)
+        // The currency an entry stands for, or nothing for a stack.
+        std::optional<size_t> CurrencyOf(uint64_t key)
         {
-            std::string text = count > 1 ? std::format("x{}", count) : std::string{};
+            return key >> 32 == CurrencyBox ? std::optional<size_t>((key & 0xFFFFFFFF) - 1) : std::nullopt;
+        }
+
+        // What the game thread read last, by entry key. Under `lock`, since the menu and the art read it too.
+        std::mutex lock;
+        std::unordered_map<uint64_t, Listed> listed;
+        // Each currency's amount, empty before a save is loaded.
+        std::vector<int64_t> amounts;
+        // The entry the rows under the actions are for. Under `lock`.
+        Listed selected;
+        size_t selectedCurrency = 0;
+        // Game thread.
+        uint64_t nextRead = 0;
+        // Game thread. Each container's key. Its place here, from 1, goes into its entries' keys.
+        std::vector<std::string> boxKeys;
+
+        Browser* shelf = nullptr;
+        Button* emptyAll = nullptr;
+        // The rows under the actions, for whichever entry is selected.
+        std::unique_ptr<TextField> countRow;
+        std::unique_ptr<Button> repairRow;
+        // In the order of inventory::Gauge.
+        std::unique_ptr<TextField> gaugeRows[4];
+        std::unique_ptr<Button> removeRow;
+        std::unique_ptr<Button> sortRow;
+        std::unique_ptr<Button> emptyRow;
+        std::unique_ptr<TextField> amountRow;
+
+        // The state of a stack's first item, like "Durability 80%, Fuel 50%".
+        std::string Describe(const inventory::State& state)
+        {
+            std::string text;
             const auto add = [&text](const char* what, float value) {
                 if (value < 0)
                     return;
@@ -235,7 +223,7 @@ namespace tpdm::pages::stash
                     target.story = inventory::IsStory(first);
                     target.held = held && std::find(items->Data, items->Data + items->Num, held) != items->Data + items->Num;
                 }
-                box.stacks.push_back({Describe(items->Num, target.state), std::move(target)});
+                box.stacks.push_back({Describe(target.state), std::move(target)});
             }
             return box;
         }
@@ -349,7 +337,7 @@ namespace tpdm::pages::stash
             return read;
         }
 
-        // Game thread. Sets a currency to `value` whole units, or adds `value` to it, then reads it back.
+        // Game thread. Sets a currency to `value` whole units, or adds `value` to it down to none, then reads it back.
         void ChangeCurrency(size_t index, double value, bool add)
         {
             const auto currency = CurrencyObject(index);
@@ -357,7 +345,7 @@ namespace tpdm::pages::stash
             if (!now)
                 return;
             const double was = static_cast<double>(*now) / Hundredths;
-            const double wanted = add ? was + value : std::clamp(value, 0.0, MostCurrency);
+            const double wanted = add ? std::max(was + value, 0.0) : std::clamp(value, 0.0, MostCurrency);
             if (wanted == was || !inventory::AdjustCurrency(currency, static_cast<float>(wanted - was)))
                 return;
             log::Info("currency: {} went from {} to {}, the game's table holds {} hundredths", Currencies[index].name,
@@ -365,11 +353,11 @@ namespace tpdm::pages::stash
             nextRead = 0;
         }
 
-        // Game thread, while the menu is open.
+        // Game thread, while the tab shows.
         void Watch()
         {
             const uint64_t now = GetTickCount64();
-            if (now - askedAt > 1000 || now < nextRead)
+            if (!shelf->Listed() || now < nextRead)
                 return;
             nextRead = now + 1000;
             auto boxes = ReadAll();
@@ -386,10 +374,50 @@ namespace tpdm::pages::stash
                     summary += std::format(", {} {}", Currencies[i].name, Amount(read[i]));
                 log::Info("inventory tab first read, stacks/items: {}", summary);
             }
-            std::scoped_lock guard(lock);
-            latest = std::move(boxes);
-            amounts = std::move(read);
-            ++version;
+
+            std::vector<browse::Entry> list;
+            std::unordered_map<uint64_t, Listed> stacks;
+            for (auto& box : boxes)
+            {
+                auto known = std::ranges::find(boxKeys, box.key);
+                if (known == boxKeys.end())
+                    known = boxKeys.insert(boxKeys.end(), box.key);
+                const auto number = static_cast<uint64_t>(known - boxKeys.begin()) + 1;
+                const auto holds = box.items == 1 ? std::string("1 item") : std::format("{} items", box.items);
+                for (size_t i = 0; i < box.stacks.size(); ++i)
+                {
+                    auto& stack = box.stacks[i];
+                    browse::Entry entry;
+                    entry.key = KeyOf(number, i);
+                    entry.name = stack.target.name;
+                    entry.detail = std::move(stack.value);
+                    entry.about = std::format("{} {} there.", box.in, holds);
+                    entry.category = box.place;
+                    // A place with one container of its own name needs no heading.
+                    if (box.name != PlaceNames[box.place])
+                        entry.group = box.name;
+                    entry.values[0] = static_cast<float>(stack.target.count);
+                    stacks.emplace(entry.key, Listed{std::move(stack.target), box.name, box.editable, box.locker});
+                    list.push_back(std::move(entry));
+                }
+            }
+            for (size_t i = 0; i < read.size(); ++i)
+            {
+                browse::Entry entry;
+                entry.key = KeyOf(CurrencyBox, i);
+                entry.name = Currencies[i].name;
+                entry.detail = Amount(read[i]);
+                entry.about = std::format("{} Add and Take move 100 at a time.", Currencies[i].help);
+                entry.category = CurrencyPlace;
+                entry.values[0] = static_cast<float>(read[i] / Hundredths);
+                list.push_back(std::move(entry));
+            }
+            {
+                std::scoped_lock guard(lock);
+                listed = std::move(stacks);
+                amounts = std::move(read);
+            }
+            shelf->Set(std::move(list));
         }
 
         // Game thread. The stack's container, slot and items, or nothing once it has changed since it was read.
@@ -413,12 +441,12 @@ namespace tpdm::pages::stash
         }
 
         // Game thread. Brings the stack to `wanted(count, capacity)` items. It never grows past what its slot holds, and
-        // story items and the one in your hands never come out.
-        void Change(const Target& target, const std::function<int32_t(int32_t, int32_t)>& wanted)
+        // story items and the one in your hands never come out. False when nothing changed.
+        bool Change(const Target& target, const std::function<int32_t(int32_t, int32_t)>& wanted)
         {
             const auto live = Resolve(target);
             if (!live)
-                return;
+                return false;
             const auto [container, slot, items] = *live;
             const auto count = static_cast<int32_t>(items.size());
             const int32_t capacity = game::Return<int32_t>(slot, "GetCapacity", {}).value_or(count);
@@ -441,9 +469,10 @@ namespace tpdm::pages::stash
                 if (*item != held && !inventory::IsStory(*item))
                     removed += inventory::RemoveItem(container, *item);
             if (!added && !removed)
-                return;
+                return false;
             log::Info("inventory: {} went from {} to {}", target.name, count, count + added - removed);
             nextRead = 0;
+            return true;
         }
 
         // In the order of inventory::Gauge.
@@ -485,91 +514,149 @@ namespace tpdm::pages::stash
             return std::clamp(value, 0.0f, 100.0f);
         }
 
-        void Post(const std::shared_ptr<Target>& target, std::function<int32_t(int32_t, int32_t)> wanted)
+        // Any thread. The stack an entry stands for, when it's still listed.
+        std::optional<Listed> Find(uint64_t key)
         {
-            PostJob([copy = *target, wanted = std::move(wanted)] { Change(copy, wanted); });
+            std::scoped_lock guard(lock);
+            const auto found = listed.find(key);
+            return found == listed.end() ? std::nullopt : std::optional(found->second);
         }
 
-        // Render thread.
-        StackRows& NewStackRows(BoxRows& box, const std::string& key, size_t index, const char* in)
+        // Any thread. The stack the rows under the actions are for.
+        Listed Selected()
         {
-            auto& rows = box.stacks.emplace_back();
-            const auto id = std::format("items.stash.{}_{}", key, index);
-            const auto target = rows.target;
-            rows.row = std::make_unique<Readout>(id, std::string{}, in, std::function<std::string()>{});
+            std::scoped_lock guard(lock);
+            return selected;
+        }
 
-            rows.count = std::make_unique<TextField>(id + "_count", "Count", "How many are in the stack.",
-                [target] { return std::to_string(target->count); },
-                [target](std::string text) {
+        // How many of a currency one Add or Take moves.
+        constexpr double CurrencyStep = 100;
+        constexpr int MostAtOnce = 10;
+
+        // Game thread.
+        browse::Outcome Add(const browse::Entry& entry, int count)
+        {
+            if (const auto currency = CurrencyOf(entry.key))
+            {
+                ChangeCurrency(*currency, CurrencyStep * (count == browse::Max ? MostAtOnce : count), true);
+                return {};
+            }
+            const auto found = Find(entry.key);
+            if (!found)
+                return {"That stack is gone", true};
+            if (found->target.capacity <= 1)
+                return {"It doesn't stack", true};
+            const bool changed = Change(found->target,
+                [count](int32_t now, int32_t capacity) { return count == browse::Max ? capacity : now + count; });
+            return changed ? browse::Outcome() : browse::Outcome("The stack is full", true);
+        }
+
+        // Game thread. One always stays, so a whole stack only goes through Remove Stack, which asks first.
+        browse::Outcome Take(const browse::Entry& entry, int count)
+        {
+            if (const auto currency = CurrencyOf(entry.key))
+            {
+                ChangeCurrency(*currency, -CurrencyStep * (count == browse::Max ? MostAtOnce : count), true);
+                return {};
+            }
+            const auto found = Find(entry.key);
+            if (!found)
+                return {"That stack is gone", true};
+            if (found->target.story)
+                return {"A story item stays", true};
+            if (found->target.held)
+                return {"Put it away first", true};
+            const bool changed = Change(found->target,
+                [count](int32_t now, int32_t) { return count == browse::Max ? 1 : std::max(now - count, 1); });
+            return changed ? browse::Outcome() : browse::Outcome("Only one left", true);
+        }
+
+        // Render thread. The rows for one entry, only what it holds.
+        std::vector<Feature*> More(const browse::Entry& entry)
+        {
+            std::scoped_lock guard(lock);
+            if (const auto currency = CurrencyOf(entry.key))
+            {
+                selectedCurrency = *currency;
+                return {amountRow.get()};
+            }
+            const auto found = listed.find(entry.key);
+            if (found == listed.end() || !found->second.editable)
+                return {};
+            selected = found->second;
+            const auto& target = selected.target;
+            std::vector<Feature*> rows;
+            if (target.capacity > 1)
+                rows.push_back(countRow.get());
+            if (target.state.durability >= 0 || target.state.health >= 0)
+                rows.push_back(repairRow.get());
+            for (size_t gauge = 0; gauge < std::size(gaugeRows); ++gauge)
+                if (target.state.*GaugeFields[gauge] >= 0)
+                    rows.push_back(gaugeRows[gauge].get());
+            removeRow->SetLabel(target.capacity > 1 ? "Remove Stack" : "Remove");
+            rows.push_back(removeRow.get());
+            sortRow->SetLabel("Sort " + selected.box);
+            emptyRow->SetLabel("Empty " + selected.box);
+            rows.push_back(sortRow.get());
+            rows.push_back(emptyRow.get());
+            return rows;
+        }
+
+        // Before the first frame. The rows More hands out, each for whichever stack is selected.
+        void MakeRows()
+        {
+            countRow = std::make_unique<TextField>("items.stash.count", "Count", "How many are in the stack.",
+                [] { return std::to_string(Selected().target.count); },
+                [](std::string text) {
                     int32_t wanted = 0;
                     const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), wanted);
                     // Below 1 would take the whole stack without asking.
                     if (error == std::errc{} && end == text.data() + text.size() && wanted >= 1)
-                        Post(target, [wanted](int32_t, int32_t) { return wanted; });
+                        PostJob([target = Selected().target, wanted] { Change(target, [wanted](int32_t, int32_t) { return wanted; }); });
                 });
-
-            const auto button = [&id, &target](const char* suffix, const char* label, const char* help,
-                                    std::function<int32_t(int32_t, int32_t)> wanted) {
-                return NewJobButton(id + suffix, label, help, [target, wanted] { Post(target, wanted); });
-            };
-            const auto full = [target] { return target->count >= target->capacity ? std::string("The stack is full") : std::string{}; };
-            const auto kept = [target]() -> std::string {
-                if (target->story)
-                    return "A story item stays";
-                return target->held ? "Put it away first" : std::string{};
-            };
-            rows.add = button("_add", "Add One", "One more in the stack.", [](int32_t count, int32_t) { return count + 1; });
-            rows.add->block = full;
-            rows.fill = button("_fill", "Fill the Stack", "As many as the stack holds.", [](int32_t, int32_t capacity) { return capacity; });
-            rows.fill->block = full;
-            rows.take = button("_take", "Remove One", "One less in the stack.", [](int32_t count, int32_t) { return count - 1; });
-            rows.take->block = Also(kept, [target] { return target->count <= 1 ? std::string("Only one left") : std::string{}; });
-            rows.remove = button("_remove", "Remove Stack", "Deletes the whole stack.", [](int32_t, int32_t) { return 0; });
-            rows.remove->block = kept;
-            rows.repair = NewJobButton(id + "_repair", "Repair", "Durability and health back to full.", [target] {
-                PostJob([copy = *target] {
-                    SetStates(copy, {{inventory::Gauge::Durability, 1.0f}, {inventory::Gauge::Health, 1.0f}});
+            repairRow = NewJobButton("items.stash.repair", "Repair", "Durability and health back to full.", [] {
+                PostJob([target = Selected().target] {
+                    SetStates(target, {{inventory::Gauge::Durability, 1.0f}, {inventory::Gauge::Health, 1.0f}});
                 });
             });
-            rows.repair->block = [target] {
-                const auto& state = target->state;
+            repairRow->block = [] {
+                const auto state = Selected().target.state;
                 const auto worn = [](float value) { return value >= 0 && value < 0.995f; };
                 return worn(state.durability) || worn(state.health) ? std::string{} : std::string("Good as new");
             };
-            for (size_t i = 0; i < std::size(rows.gauges); ++i)
-                rows.gauges[i] = std::make_unique<TextField>(std::format("{}_{}", id, GaugeNames[i]), GaugeLabels[i],
+            for (size_t i = 0; i < std::size(gaugeRows); ++i)
+                gaugeRows[i] = std::make_unique<TextField>(std::format("items.stash.{}", GaugeNames[i]), GaugeLabels[i],
                     "Type a number from 0 to 100.",
-                    [target, i] { return std::format("{:.0f}", target->state.*GaugeFields[i] * 100); },
-                    [target, i](std::string text) {
+                    [i] { return std::format("{:.0f}", Selected().target.state.*GaugeFields[i] * 100); },
+                    [i](std::string text) {
                         if (const auto percent = Percent(text))
-                            PostJob([copy = *target, i, percent] {
-                                SetStates(copy, {{static_cast<inventory::Gauge>(i), *percent / 100}});
+                            PostJob([target = Selected().target, i, percent] {
+                                SetStates(target, {{static_cast<inventory::Gauge>(i), *percent / 100}});
                             });
                     });
-            rows.remove->ask = [target] {
-                return target->count > 1 ? std::format("Deletes all {} {}. It can't be undone and stays in your save.", target->count, target->name)
-                                         : std::format("Deletes the {}. It can't be undone and stays in your save.", target->name);
+            removeRow = NewJobButton("items.stash.remove", "Remove Stack", "Deletes the whole stack.", [] {
+                PostJob([target = Selected().target] { Change(target, [](int32_t, int32_t) { return 0; }); });
+            });
+            removeRow->block = []() -> std::string {
+                const auto target = Selected().target;
+                if (target.story)
+                    return "A story item stays";
+                return target.held ? "Put it away first" : std::string{};
             };
-            return rows;
-        }
-
-        // Render thread.
-        BoxRows& Rows(const Box& box)
-        {
-            auto& rows = pool[box.key];
-            if (rows.count)
-                return rows;
-            const auto id = std::format("items.stash.{}", box.key);
-            rows.count = std::make_unique<Readout>(id, box.name, box.in, std::function<std::string()>{});
-            const auto container = rows.container;
-            rows.sort = NewJobButton(id + "_sort", "Sort", "Sorts it the way the game does.", [container] {
-                PostJob([weak = *container] {
+            removeRow->ask = [] {
+                const auto target = Selected().target;
+                return target.count > 1 ? std::format("Deletes all {} {}. It can't be undone and stays in your save.", target.count, target.name)
+                                        : std::format("Deletes the {}. It can't be undone and stays in your save.", target.name);
+            };
+            removeRow->icon = ui::icons::Icon::Deny;
+            sortRow = NewJobButton("items.stash.sort", "Sort", "Sorts it the way the game does.", [] {
+                PostJob([weak = Selected().target.container] {
                     if (const auto found = weak.Get(); found && game::Call(found, "Sort"))
                         nextRead = 0;
                 });
             });
-            rows.empty = NewJobButton(id + "_empty", "Empty", "Deletes all but story items.", [container] {
-                PostJob([weak = *container] {
+            emptyRow = NewJobButton("items.stash.empty", "Empty", "Deletes all but story items.", [] {
+                PostJob([weak = Selected().target.container] {
                     const auto emptied = weak.Get() ? inventory::Empty(weak.Get()) : std::nullopt;
                     if (!emptied)
                         return;
@@ -580,149 +667,64 @@ namespace tpdm::pages::stash
                     Tell(message);
                 });
             });
-            rows.empty->confirm = "Deletes everything here but story items and what you hold. It can't be undone and stays "
-                                  "in your save.";
-            rows.tidy = std::make_unique<Group>(id + "_tidy", "Sort or Empty", "Sorts it, or deletes what's in it.");
-            rows.tidy->icon = ui::icons::Icon::Container;
-            return rows;
+            emptyRow->confirm = "Deletes everything here but story items and what you hold. It can't be undone and stays "
+                                "in your save.";
+            amountRow = std::make_unique<TextField>("items.stash.amount", "Set Amount", "Type how much you want.",
+                [] {
+                    std::scoped_lock guard(lock);
+                    return selectedCurrency < amounts.size() ? Amount(amounts[selectedCurrency]) : std::string{};
+                },
+                [](std::string text) {
+                    double wanted = 0;
+                    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), wanted);
+                    if (error != std::errc{} || end != text.data() + text.size())
+                        return;
+                    size_t index = 0;
+                    {
+                        std::scoped_lock guard(lock);
+                        index = selectedCurrency;
+                    }
+                    PostJob([index, wanted] { ChangeCurrency(index, wanted, false); });
+                });
         }
 
-        // Render thread. The place picked, one section for each of its boxes that holds something. A search looks
-        // through every place instead.
-        const std::vector<catalog::Section>& Sections()
+        // Any thread. An entry's picture.
+        bool Art(uint64_t key, xt::ui::icons::Image& image)
         {
-            askedAt = GetTickCount64();
-            std::vector<Box> boxes;
-            std::vector<int64_t> held;
-            const int picked = placeRow->Index();
-            {
-                std::scoped_lock guard(lock);
-                if (version == built && picked == builtPlace && search == builtSearch)
-                    return sections;
-                built = version;
-                boxes = latest;
-                held = amounts;
-            }
-            builtPlace = picked;
-            builtSearch = search;
-            sections.clear();
-            if (search.empty() && picked == CurrencyPlace && held.size() == currencyRows.size())
-            {
-                auto& section = sections.emplace_back(NewSection("Currencies", nullptr, {}));
-                for (size_t i = 0; i < held.size(); ++i)
-                {
-                    currencyRows[i].amount = held[i];
-                    currencyRows[i].row->Set(Amount(held[i]));
-                    section.rows.push_back(currencyRows[i].row.get());
-                }
-            }
-            for (const auto& box : boxes)
-            {
-                const auto matches = [](const Stack& stack) { return Lower(stack.target.name).find(search) != std::string::npos; };
-                if (box.stacks.empty() || (search.empty() && box.place != picked) ||
-                    (!search.empty() && std::ranges::none_of(box.stacks, matches)))
-                    continue;
-                auto& rows = Rows(box);
-                *rows.container = box.container;
-                rows.count->Set(box.items == 1 ? std::string("1 item") : std::format("{} items", box.items));
-                auto& section = sections.emplace_back(NewSection(box.name, rows.count.get(), {}));
-                if (box.editable && search.empty())
-                {
-                    rows.sort->SetLabel("Sort " + box.name);
-                    rows.empty->SetLabel("Empty " + box.name);
-                    rows.tidy->options = {rows.sort.get(), rows.empty.get()};
-                    if (box.locker)
-                        rows.tidy->options.push_back(emptyAll);
-                    section.rows.push_back(rows.tidy.get());
-                }
-                for (size_t i = 0; i < box.stacks.size(); ++i)
-                {
-                    while (rows.stacks.size() <= i)
-                        NewStackRows(rows, box.key, rows.stacks.size(), box.in);
-                    auto& stack = rows.stacks[i];
-                    const auto& read = box.stacks[i];
-                    if (!search.empty() && !matches(read))
-                        continue;
-                    *stack.target = read.target;
-                    stack.row->SetLabel(read.target.name);
-                    stack.row->icon = read.target.icon;
-                    stack.row->Set(read.value);
-                    // Only what the item holds.
-                    std::vector<Feature*> options;
-                    if (box.editable)
-                    {
-                        const auto& state = read.target.state;
-                        if (read.target.capacity > 1)
-                            options = {stack.count.get(), stack.add.get(), stack.fill.get(), stack.take.get()};
-                        if (state.durability >= 0 || state.health >= 0)
-                            options.push_back(stack.repair.get());
-                        for (size_t gauge = 0; gauge < std::size(stack.gauges); ++gauge)
-                            if (state.*GaugeFields[gauge] >= 0)
-                                options.push_back(stack.gauges[gauge].get());
-                        options.push_back(stack.remove.get());
-                    }
-                    stack.row->options = std::move(options);
-                    stack.remove->SetLabel(read.target.capacity > 1 ? "Remove Stack" : "Remove");
-                    section.rows.push_back(stack.row.get());
-                }
-            }
-            if (sections.empty() && game::HasPlayer())
-            {
-                nothingRow->SetLabel(search.empty() ? Nothing[picked] : "Nothing by that name");
-                sections.push_back(NewSection(search.empty() ? PlaceNames[picked] : "Search", nullptr, {nothingRow.get()}));
-            }
-            return sections;
+            if (const auto currency = CurrencyOf(key))
+                return *currency < std::size(Currencies) && ui::icons::Art(ui::icons::Item(Currencies[*currency].icon), image);
+            const auto found = Find(key);
+            return found && ui::icons::Art(found->target.icon, image);
         }
     }
 
     void AddTab(catalog::Page& page)
     {
-        auto& tab = catalog::AddTab(page, "Inventory");
         emptyAll = PostButton("items.kits.clear", "Empty All Lockers", "Deletes all but story items.", &game::HasInventoryManager,
             &ClearLockers);
         emptyAll->confirm = "Deletes everything in your garage lockers except story items. It can't be undone and stays in "
                             "your save.";
         emptyAll->icon = ui::icons::Icon::Deny;
+        MakeRows();
 
-        for (size_t i = 0; i < currencyRows.size(); ++i)
-        {
-            auto& rows = currencyRows[i];
-            const auto& info = Currencies[i];
-            const auto id = std::format("items.currency.{}", info.key);
-            rows.row = std::make_unique<Readout>(id, info.name, info.help, std::function<std::string()>{});
-            rows.row->icon = ui::icons::Item(info.icon);
-            rows.set = std::make_unique<TextField>(id + "_set", "Set Amount", "Type how much you want.",
-                [&rows] { return Amount(rows.amount); },
-                [i](std::string text) {
-                    double wanted = 0;
-                    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), wanted);
-                    if (error == std::errc{} && end == text.data() + text.size())
-                        PostJob([i, wanted] { ChangeCurrency(i, wanted, false); });
-                });
-            // The first keeps the id of the kit that gave 100 of each energy.
-            rows.add = NewJobButton(i == 0 ? std::string("items.kits.energy") : id + "_add", "Add 100",
-                "100 more of it.", [i] { PostJob([i] { ChangeCurrency(i, 100, true); }); });
-            rows.row->options = {rows.set.get(), rows.add.get()};
-        }
-        auto* find = catalog::Make<TextField>("items.stash.search", "Search", "Finds items by name, in every place.",
-            [] { return typed; },
-            [](std::string text) {
-                search = Lower(text);
-                typed = std::move(text);
-            });
-        find->blank = true;
-        placeRow = catalog::Make<Choice>("items.stash.place", "Place", "Which place the list shows.",
-            std::vector<std::string>(std::begin(PlaceNames), std::end(PlaceNames)));
-        placeRow->saved = false;
-        placeRow->preference = true;
-        find->icon = ui::icons::Icon::Search;
-        placeRow->icon = ui::icons::Icon::Storage;
-        catalog::Add(tab, "Find", {find, placeRow}).Look("search", "blue");
-
-        nothingRow = std::make_unique<Readout>("items.stash.nothing", std::string{}, "Pick another place or search.",
-            std::function<std::string()>{});
-        nothingRow->icon = ui::icons::Icon::NoBag;
-        tab.more = &Sections;
+        shelf = catalog::Make<Browser>("items.stash", "Inventory", "What you carry and what you store.");
+        for (size_t i = 0; i < std::size(PlaceNames); ++i)
+            shelf->categories.push_back({PlaceNames[i], PlaceGlyphs[i], PlaceTones[i]});
+        shelf->columns = {{"Count", "", [](float value) { return std::format("{:.0f}", value); }}};
+        shelf->primary = {"Add", &Add, MostAtOnce, "", "More in the stack. Max fills it.", true};
+        shelf->secondary = {"Take", &Take, 1, "", "Fewer in the stack. One always stays."};
+        // Your hands and the parts lockers are only shown.
+        shelf->lock = [](const browse::Entry& entry) {
+            if (CurrencyOf(entry.key))
+                return std::string{};
+            const auto found = Find(entry.key);
+            return found && !found->editable ? std::string("Only shown here") : std::string{};
+        };
+        shelf->more = &More;
+        shelf->art = &Art;
+        shelf->extras = {emptyAll};
+        catalog::AddBrowser(page, "Inventory", shelf);
+        Lock(*shelf);
         ticker::WhileMenuOpen(&Watch);
     }
 }

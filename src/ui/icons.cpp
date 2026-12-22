@@ -165,6 +165,18 @@ namespace tpdm::ui::icons
         // Written by Load, then only read once the atlas is ready.
         std::unordered_map<std::string, Icon> items;
 
+        // Where an item's picture sits in the paks, to read it again at full size.
+        struct Source
+        {
+            pak::Place texture;
+            pak::Place bulk;
+            bool hasBulk = false;
+            bool coloured = false;
+            // One of the menu's own icons, which keeps its dark detail the way Load does it.
+            bool fixed = false;
+        };
+        std::unordered_map<Icon, Source> sources;
+
         // Some, like the map tape, are a white shape with dark detail inside. On a mostly white one the dark parts show
         // through, so the detail survives the tint. A grey one, like the shiny star, stays as it is.
         void KeepDetail(xt::ui::icons::Image& image)
@@ -194,7 +206,8 @@ namespace tpdm::ui::icons
             paths.push_back(std::string("PenDriverPro/Content/") + asset + ".uexp");
         for (const auto folder : ItemFolders)
             paths.push_back(std::string(folder) + "*");
-        const auto files = pak::Read(paths::ExeDir().parent_path().parent_path() / "Content" / "Paks", paths);
+        std::unordered_map<std::string, pak::Place> places;
+        const auto files = pak::Read(paths::ExeDir().parent_path().parent_path() / "Content" / "Paks", paths, places);
 
         size_t read = 0;
         for (size_t i = 0; i < Count; ++i)
@@ -209,7 +222,10 @@ namespace tpdm::ui::icons
             if (image)
                 KeepDetail(*image);
             if (image && xt::ui::icons::Add(static_cast<Icon>(i + 1), *image))
+            {
                 ++read;
+                sources.emplace(static_cast<Icon>(i + 1), Source{places[paths[i]], {}, false, false, true});
+            }
             else
                 log::Warn("icon {} couldn't be decoded", Assets[i]);
         }
@@ -243,6 +259,13 @@ namespace tpdm::ui::icons
             if (!image || !xt::ui::icons::Add(icon, *image, coloured, true))
                 continue;
             ++next;
+            Source source{places[std::string(path)], {}, false, coloured};
+            if (bulk != files.end())
+            {
+                source.bulk = places[bulk->first];
+                source.hasBulk = true;
+            }
+            sources.emplace(icon, std::move(source));
             const auto package = std::string("/Game/") + std::string(path.substr(Content.size(), path.size() - Content.size() - 5));
             items.emplace(package, icon);
         }
@@ -262,6 +285,27 @@ namespace tpdm::ui::icons
             if (package.starts_with(folder) && (best == Icon::None || icon < best))
                 best = icon;
         return best;
+    }
+
+    bool Art(Icon icon, xt::ui::icons::Image& image)
+    {
+        if (!Ready())
+            return false;
+        const auto found = sources.find(icon);
+        if (found == sources.end())
+            return false;
+        const auto data = pak::ReadAt(found->second.texture);
+        const auto bulk = found->second.hasBulk ? pak::ReadAt(found->second.bulk) : std::vector<unsigned char>{};
+        auto decoded = data.empty() ? std::nullopt : texture::Decode(data, bulk.empty() ? nullptr : &bulk);
+        if (!decoded)
+            return false;
+        if (found->second.fixed)
+            KeepDetail(*decoded);
+        // A shape takes the menu's tint, so it carries no colours of its own.
+        if (!found->second.coloured)
+            decoded->colour.clear();
+        image = std::move(*decoded);
+        return true;
     }
 
     Icon Item(std::string_view package)

@@ -1,12 +1,30 @@
 #pragma once
 
-#include "tpdm.h"
-#include "xt/features/catalog.h"
+#include <cstdint>
+#include <string>
+#include <vector>
 
-// The teleport page's Garage section: one row for each station fitted in the garage, like the workbench or the route
-// planner, named and drawn the way the game shows its item.
+#include "pages/common.h"
+#include "tpdm.h"
+
+// The garage's stations for the teleport page's Nearby tab: each station fitted in the garage, like the workbench or
+// the route planner, named the way the game names its item.
 namespace tpdm::pages::stations
 {
-    // Before the first frame. The section shows after the tab's own ones, while the garage is loaded.
-    void Add(catalog::Tab& tab);
+    struct Station
+    {
+        // The same for a station's name for as long as the game runs.
+        uint64_t id = 0;
+        std::string name;
+        float metres = -1;
+    };
+
+    // Before the first frame. Starts looking for them while the menu is open.
+    void Start();
+
+    // Any thread. The nearest of each station as last read.
+    std::vector<Station> List();
+
+    // Game thread. Takes you to one List gave.
+    void Go(const Missing& missing, uint64_t id);
 }

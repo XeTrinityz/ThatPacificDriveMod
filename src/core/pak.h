@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <unordered_map>
@@ -16,4 +17,19 @@ namespace tpdm::pak
     // result.
     std::unordered_map<std::string, std::vector<unsigned char>> Read(const std::filesystem::path& folder,
         const std::vector<std::string>& paths);
+
+    // Where a file sits in its pak, so it can be read again later without going through the pak's index.
+    struct Place
+    {
+        std::filesystem::path pak;
+        int64_t offset = 0;
+        bool zlib = false;
+    };
+
+    // The same read, which also notes where each file it found sits.
+    std::unordered_map<std::string, std::vector<unsigned char>> Read(const std::filesystem::path& folder,
+        const std::vector<std::string>& paths, std::unordered_map<std::string, Place>& places);
+
+    // Any thread. The file at a place Read noted, or empty when it can't be read.
+    std::vector<unsigned char> ReadAt(const Place& place);
 }

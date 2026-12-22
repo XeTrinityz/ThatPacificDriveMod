@@ -170,7 +170,8 @@ namespace tpdm::pak
             return out;
         }
 
-        void ReadFrom(const std::filesystem::path& path, const std::vector<std::string>& wanted, Found& found)
+        void ReadFrom(const std::filesystem::path& path, const std::vector<std::string>& wanted, Found& found,
+            std::unordered_map<std::string, Place>* places)
         {
             std::ifstream file(path, std::ios::binary);
             if (!file)
@@ -250,29 +251,54 @@ namespace tpdm::pak
                     const auto offset = EncodedOffset(encoded, static_cast<size_t>(encodedSize), at);
                     auto data = offset ? Extract(file, *offset, zlib) : std::nullopt;
                     if (data)
+                    {
+                        if (places)
+                            places->emplace(full, Place{path, *offset, zlib});
                         found.emplace(std::move(full), std::move(*data));
+                    }
                     else
                         log::Warn("pak {} has {} but it couldn't be read", name, full);
                 }
             }
         }
+
+        Found ReadAll(const std::filesystem::path& folder, const std::vector<std::string>& paths,
+            std::unordered_map<std::string, Place>* places)
+        {
+            Found found;
+            std::error_code error;
+            // With a folder wanted, every pak has to be looked through.
+            const bool exact = std::none_of(paths.begin(), paths.end(), [](const std::string& path) { return path.ends_with('*'); });
+            for (std::filesystem::directory_iterator it(folder, error), end; !error && it != end; it.increment(error))
+            {
+                if (exact && found.size() == paths.size())
+                    break;
+                if (it->path().extension() == ".pak")
+                    ReadFrom(it->path(), paths, found, places);
+            }
+            if (error)
+                log::Warn("paks in {} couldn't be listed: {}", paths::Text(folder), error.message());
+            return found;
+        }
     }
 
     Found Read(const std::filesystem::path& folder, const std::vector<std::string>& paths)
     {
-        Found found;
-        std::error_code error;
-        // With a folder wanted, every pak has to be looked through.
-        const bool exact = std::none_of(paths.begin(), paths.end(), [](const std::string& path) { return path.ends_with('*'); });
-        for (std::filesystem::directory_iterator it(folder, error), end; !error && it != end; it.increment(error))
-        {
-            if (exact && found.size() == paths.size())
-                break;
-            if (it->path().extension() == ".pak")
-                ReadFrom(it->path(), paths, found);
-        }
-        if (error)
-            log::Warn("paks in {} couldn't be listed: {}", paths::Text(folder), error.message());
-        return found;
+        return ReadAll(folder, paths, nullptr);
+    }
+
+    Found Read(const std::filesystem::path& folder, const std::vector<std::string>& paths,
+        std::unordered_map<std::string, Place>& places)
+    {
+        return ReadAll(folder, paths, &places);
+    }
+
+    std::vector<unsigned char> ReadAt(const Place& place)
+    {
+        std::ifstream file(place.pak, std::ios::binary);
+        if (!file)
+            return {};
+        auto data = Extract(file, place.offset, place.zlib);
+        return data ? std::move(*data) : std::vector<unsigned char>{};
     }
 }

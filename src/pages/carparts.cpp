@@ -9,6 +9,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -31,16 +32,24 @@
 #include "tpdm.h"
 #include "ui/icons.h"
 #include "xt/core/log.h"
+#include "xt/features/browser.h"
+#include "xt/features/catalog.h"
 #include "xt/features/ticker.h"
 
 namespace tpdm::pages::carparts
 {
     namespace
     {
+        using xt::Browser;
+        namespace browse = xt::browse;
+
         constexpr const char* Manager = "BP_CarManager_C";
 
-        // The headings the slots go under, in the order the tab lists them.
+        // The categories the slots go under, in the order the tab lists them.
         constexpr const char* Groups[] = {"Engine and Wheels", "Body", "Bumpers and Lights", "Racks and Gadgets"};
+        constexpr const char* GroupGlyphs[] = {"engine", "car", "headlight", "saddlebag"};
+        constexpr const char* GroupTones[] = {"amber", "blue", "cyan", "emerald"};
+        static_assert(std::size(GroupGlyphs) == std::size(Groups) && std::size(GroupTones) == std::size(Groups));
 
         int GroupOf(std::string_view tag)
         {
@@ -99,30 +108,47 @@ namespace tpdm::pages::carparts
             }
         };
 
+        // A fitted part's health and state, like "85%  Flat".
         std::string Describe(const Slot& slot)
         {
-            if (!slot.kind)
-                return "Empty";
-            std::string text = slot.part;
-            if (slot.health >= 0)
-                text += std::format("  {:.0f}%", slot.health * 100);
+            std::string text = slot.health >= 0 ? std::format("{:.0f}%", slot.health * 100) : std::string{};
             if (slot.flat)
-                text += "  Flat";
+                text += text.empty() ? "Flat" : "  Flat";
             return text;
         }
 
-        // What the game thread read last, for the menu.
+        // An entry of the tab: a part in a slot it fits. `slot` is the slot as last read, without its list of fits.
+        struct Listed
+        {
+            Slot slot;
+            Part part;
+            bool fitted = false;
+        };
+
+        // What the game thread read last. Under `lock`, since the menu and the art read it too.
         std::mutex lock;
         std::vector<Slot> latest;
-        uint64_t version = 0;
-        // When the menu last listed the tab. Reading stops a second after it stops.
+        // By entry key.
+        std::unordered_map<uint64_t, Listed> listed;
+        // The entry the rows under the actions are for.
+        Listed selected;
+        // When another page last asked for the fitted parts. Reading goes on for a second after.
         std::atomic<uint64_t> askedAt = 0;
-        // The slot whose row has focus, for its marker, and when it last had it.
+        // The slot of the selected entry, for its marker, and when it last was.
         ue::FName marked{};
         std::atomic<uint64_t> markedAt = 0;
         // Game thread.
         uint64_t nextRead = 0;
         std::unordered_map<uint64_t, Parts> fitting;
+        // Game thread. Each slot's tag key. Its place here, from 1, goes into its entries' keys.
+        std::vector<uint64_t> slotIds;
+
+        Browser* shelf = nullptr;
+        // The rows under the actions, for the fitted part that's selected.
+        std::unique_ptr<Button> repairRow;
+        std::unique_ptr<TextField> healthRow;
+        std::unique_ptr<Toggle> flatRow;
+        std::unique_ptr<Button> cureRow;
 
         // Game thread. A slot's name and whether the game lets you swap its part, from its own slot data. Read once per
         // slot, since neither changes.
@@ -277,11 +303,59 @@ namespace tpdm::pages::carparts
             fitting.emplace(KeyOf(*next), std::move(fits));
         }
 
+        // The low half of the key of a fitted part that isn't among its slot's fits.
+        constexpr uint64_t OddPart = 0xFFFF;
+
+        // Game thread. Every part under each slot it fits, and what's fitted there.
+        void List(const std::vector<Slot>& slots)
+        {
+            std::vector<browse::Entry> list;
+            std::unordered_map<uint64_t, Listed> parts;
+            for (const auto& read : slots)
+            {
+                if (!read.Editable())
+                    continue;
+                auto known = std::ranges::find(slotIds, KeyOf(read.tag));
+                if (known == slotIds.end())
+                    known = slotIds.insert(slotIds.end(), KeyOf(read.tag));
+                const auto number = static_cast<uint64_t>(known - slotIds.begin()) + 1;
+                Slot slot = read;
+                slot.fits.clear();
+                const auto add = [&](uint64_t low, const Part& part) {
+                    const bool fitted = part.kind == read.kind;
+                    browse::Entry entry;
+                    entry.key = number << 32 | low;
+                    entry.name = part.name;
+                    entry.detail = fitted ? Describe(read) : std::string{};
+                    entry.about = std::format("{} {}.", fitted ? "Fitted in" : "Fits", read.name);
+                    entry.tags = read.name;
+                    entry.category = read.group;
+                    entry.group = read.name;
+                    entry.state = fitted ? 0 : 1;
+                    parts.emplace(entry.key, Listed{slot, part, fitted});
+                    list.push_back(std::move(entry));
+                };
+                bool among = false;
+                for (size_t n = 0; n < read.fits.size(); ++n)
+                {
+                    among = among || read.fits[n].kind == read.kind;
+                    add(n + 1, read.fits[n]);
+                }
+                if (read.kind && !among)
+                    add(OddPart, {read.kind, read.part, read.icon});
+            }
+            {
+                std::scoped_lock guard(lock);
+                listed = std::move(parts);
+            }
+            shelf->Set(std::move(list));
+        }
+
         // Game thread, while the menu is open.
         void Watch()
         {
             const uint64_t now = GetTickCount64();
-            if (now - askedAt > 1000)
+            if (!shelf->Listed() && now - askedAt > 1000)
                 return;
             std::vector<ue::FName> tags;
             {
@@ -314,9 +388,9 @@ namespace tpdm::pages::carparts
                     slots.size(), filled, icons, critical.empty() ? std::string("none of them") : critical,
                     hidden.empty() ? std::string("none") : hidden);
             }
+            List(slots);
             std::scoped_lock guard(lock);
             latest = std::move(slots);
-            ++version;
         }
 
         // Game thread. Changes the part in a slot when it still holds the kind it held when read.
@@ -418,139 +492,120 @@ namespace tpdm::pages::carparts
             nextRead = 0;
         }
 
-        // A slot's row and its options, made the first time it shows. Kept for as long as the menu runs, since it may
-        // still hold them. Render thread.
-        struct SlotRows
-        {
-            std::shared_ptr<Slot> slot = std::make_shared<Slot>();
-            std::unique_ptr<Readout> row;
-            std::unique_ptr<Button> repair;
-            std::unique_ptr<TextField> health;
-            std::unique_ptr<Toggle> flat;
-            std::unique_ptr<Button> cure;
-            std::unique_ptr<Button> remove;
-            std::map<ue::UObject*, std::unique_ptr<Button>> fits;
-        };
-        std::map<std::string, SlotRows> rows;
-        std::vector<catalog::Section> sections;
-        uint64_t built = 0;
-
         constexpr const char* Gone = "The old part is destroyed. This stays in your save.";
 
-        SlotRows& NewRows(const Slot& read)
+        // Any thread. The part in a slot an entry stands for, when it's still listed.
+        std::optional<Listed> Find(uint64_t key)
         {
-            auto& made = rows[read.text];
-            // The tag's last part, like WheelFL, keeps the id to two dots.
-            const auto id = std::format("car.parts.{}", read.text.substr(read.text.rfind('.') + 1));
-            const auto slot = made.slot;
-            made.row = std::make_unique<Readout>(id, read.name, "What's fitted in this slot.", std::function<std::string()>{});
-            made.row->onFocus = [slot] {
-                std::scoped_lock guard(lock);
-                marked = slot->tag;
-                markedAt = GetTickCount64();
-            };
-            made.repair = NewJobButton(id + "_repair", "Repair", "Back to full health.",
-                [slot] { PostJob([tag = slot->tag, kind = slot->kind] { Heal(tag, kind, -1); }); });
-            made.repair->block = [slot] { return slot->health >= 0.995f ? std::string("Good as new") : std::string{}; };
-            made.health = std::make_unique<TextField>(id + "_health", "Health %", "Type a number from 1 to 100.",
-                [slot] { return std::format("{:.0f}", slot->health * 100); },
-                [slot](std::string text) {
+            std::scoped_lock guard(lock);
+            const auto found = listed.find(key);
+            return found == listed.end() ? std::nullopt : std::optional(found->second);
+        }
+
+        // Any thread. The fitted part the rows under the actions are for.
+        Slot Selected()
+        {
+            std::scoped_lock guard(lock);
+            return selected.slot;
+        }
+
+        // Game thread.
+        browse::Outcome FitEntry(const browse::Entry& entry, int)
+        {
+            const auto found = Find(entry.key);
+            if (!found)
+                return {"That part is gone", true};
+            if (found->fitted)
+                return {"Already fitted", true};
+            return Heard([&found] { Fit(found->slot.tag, found->slot.kind, found->part.kind); });
+        }
+
+        // Game thread.
+        browse::Outcome RemoveEntry(const browse::Entry& entry, int)
+        {
+            const auto found = Find(entry.key);
+            if (!found)
+                return {"That part is gone", true};
+            if (!found->fitted)
+                return {"That one isn't fitted", true};
+            if (found->slot.critical)
+                return {"The car needs this part", true};
+            return Heard([&found] { Fit(found->slot.tag, found->slot.kind, nullptr); });
+        }
+
+        // Render thread, under `lock`. The selected entry's slot gets its marker on the car.
+        void Mark(const Listed& entry)
+        {
+            marked = entry.slot.tag;
+            markedAt = GetTickCount64();
+        }
+
+        // Render thread. The rows for a fitted part, only what it and its slot can do.
+        std::vector<Feature*> More(const browse::Entry& entry)
+        {
+            std::scoped_lock guard(lock);
+            const auto found = listed.find(entry.key);
+            if (found == listed.end())
+                return {};
+            Mark(found->second);
+            if (!found->second.fitted)
+                return {};
+            // The toggle only follows the tire when that changes, so a press isn't put back by an older read.
+            const bool flatChanged = KeyOf(selected.slot.tag) != KeyOf(found->second.slot.tag) || selected.slot.flat != found->second.slot.flat;
+            selected = found->second;
+            const auto& slot = selected.slot;
+            std::vector<Feature*> rows;
+            if (slot.health >= 0)
+                rows.insert(rows.end(), {repairRow.get(), healthRow.get()});
+            if (slot.wheel)
+            {
+                if (flatChanged)
+                    flatRow->Load(slot.flat);
+                rows.push_back(flatRow.get());
+            }
+            if (slot.curable)
+                rows.push_back(cureRow.get());
+            return rows;
+        }
+
+        // Before the first frame. The rows More hands out, each for whichever fitted part is selected.
+        void MakeRows()
+        {
+            repairRow = NewJobButton("car.parts.repair", "Repair", "Back to full health.",
+                [] { PostJob([slot = Selected()] { Heal(slot.tag, slot.kind, -1); }); });
+            repairRow->block = [] { return Selected().health >= 0.995f ? std::string("Good as new") : std::string{}; };
+            healthRow = std::make_unique<TextField>("car.parts.health", "Health %", "Type a number from 1 to 100.",
+                [] { return std::format("{:.0f}", Selected().health * 100); },
+                [](std::string text) {
                     while (!text.empty() && (text.back() == '%' || text.back() == ' '))
                         text.pop_back();
                     float percent = 0;
                     const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), percent);
                     // Below 1 would leave a part at no health without the game breaking it.
                     if (!text.empty() && error == std::errc{} && end == text.data() + text.size())
-                        PostJob([tag = slot->tag, kind = slot->kind, fraction = std::clamp(percent, 1.0f, 100.0f) / 100] {
-                            Heal(tag, kind, fraction);
+                        PostJob([slot = Selected(), fraction = std::clamp(percent, 1.0f, 100.0f) / 100] {
+                            Heal(slot.tag, slot.kind, fraction);
                         });
                 });
-            made.flat = std::make_unique<Toggle>(id + "_flat", "Flat Tire", "Whether the tire is flat.");
-            made.flat->saved = false;
-            made.flat->changed = [slot, flat = made.flat.get()] {
-                PostJob([tag = slot->tag, kind = slot->kind, on = flat->On()] {
-                    InSlot(tag, kind, [tag, on](ue::UObject* manager, ue::UObject*) {
+            flatRow = std::make_unique<Toggle>("car.parts.flat", "Flat Tire", "Whether the tire is flat.");
+            flatRow->saved = false;
+            flatRow->changed = [] {
+                PostJob([slot = Selected(), on = flatRow->On()] {
+                    InSlot(slot.tag, slot.kind, [tag = slot.tag, on](ue::UObject* manager, ue::UObject*) {
                         game::Call(manager, "SetPartFlat", [tag, on](game::Params& params) { return params.Set("Slot", tag) && params.Set("Flat", on); });
                     });
                 });
             };
-            made.cure = NewJobButton(id + "_cure", "Cure Status Effects", "Fixes what's wrong with it.",
-                [slot] {
-                    PostJob([tag = slot->tag, kind = slot->kind] {
-                        InSlot(tag, kind, [](ue::UObject*, ue::UObject* part) {
-                            log::Info("parts: cured {} effect(s) on {}", CureEffects(part), inventory::Name(KindOf(part)));
-                        });
+            cureRow = NewJobButton("car.parts.cure", "Cure Status Effects", "Fixes what's wrong with it.", [] {
+                PostJob([slot = Selected()] {
+                    InSlot(slot.tag, slot.kind, [](ue::UObject*, ue::UObject* part) {
+                        log::Info("parts: cured {} effect(s) on {}", CureEffects(part), inventory::Name(KindOf(part)));
                     });
                 });
-            made.cure->block = [slot] { return slot->curable ? std::string{} : std::string("Nothing to cure"); };
-            made.remove = NewJobButton(id + "_remove", "Remove Part", "Takes the part out.",
-                [slot] { PostJob([tag = slot->tag, kind = slot->kind] { Fit(tag, kind, nullptr); }); });
-            made.remove->block = [slot] { return slot->critical ? std::string("The car needs this part") : std::string{}; };
-            made.remove->ask = [slot] { return std::format("Takes out the {}. {}", slot->part, Gone); };
-            return made;
+            });
+            cureRow->block = [] { return Selected().curable ? std::string{} : std::string("Nothing to cure"); };
         }
 
-        // Render thread. One section per heading, after the fixed ones.
-        const std::vector<catalog::Section>& Sections()
-        {
-            askedAt = GetTickCount64();
-            picker::Want();
-            std::vector<Slot> slots;
-            {
-                std::scoped_lock guard(lock);
-                if (version == built)
-                    return sections;
-                built = version;
-                slots = latest;
-            }
-            sections.clear();
-            for (const auto& read : slots)
-            {
-                if (!read.Editable())
-                    continue;
-                auto& made = rows.contains(read.text) ? rows[read.text] : NewRows(read);
-                *made.slot = read;
-                made.row->Set(Describe(read));
-                made.row->icon = read.kind ? read.icon : Icon::EmptySlot;
-                // Only what the slot and its part can do.
-                std::vector<Feature*> options;
-                if (read.kind)
-                {
-                    if (read.health >= 0)
-                        options.insert(options.end(), {made.repair.get(), made.health.get()});
-                    if (read.wheel)
-                    {
-                        made.flat->Load(read.flat);
-                        options.push_back(made.flat.get());
-                    }
-                    if (read.curable)
-                        options.push_back(made.cure.get());
-                }
-                for (const auto& [kind, name, icon] : read.fits)
-                {
-                    if (kind == read.kind)
-                        continue;
-                    auto& fit = made.fits[kind];
-                    if (!fit)
-                    {
-                        const auto slot = made.slot;
-                        fit = NewJobButton(std::format("{}_fit{}", made.row->Id(), made.fits.size()), "Fit " + name,
-                            "Fits a new one in this slot.",
-                            [slot, kind] { PostJob([tag = slot->tag, was = slot->kind, kind] { Fit(tag, was, kind); }); });
-                        fit->ask = [slot] { return slot->kind ? std::format("Swaps out the {}. {}", slot->part, Gone) : std::string{}; };
-                        fit->icon = icon;
-                    }
-                    options.push_back(fit.get());
-                }
-                if (read.kind)
-                    options.push_back(made.remove.get());
-                made.row->options = std::move(options);
-                if (sections.empty() || sections.back().heading != Groups[read.group])
-                    sections.push_back(NewSection(Groups[read.group], nullptr, {}));
-                sections.back().rows.push_back(made.row.get());
-            }
-            return sections;
-        }
     }
 
     int CureEffects(ue::UObject* part)
@@ -598,12 +653,30 @@ namespace tpdm::pages::carparts
 
     void AddTab(catalog::Page& page)
     {
-        using namespace catalog;
-        auto& tab = catalog::AddTab(page, "Parts");
-        Add(tab, "Presets", {builds::FitABuild()}).Look("toolbox", "purple");
-        tab.more = &Sections;
+        MakeRows();
+        shelf = catalog::Make<Browser>("car.parts", "Parts", "Every part, under each slot it fits.");
+        for (size_t i = 0; i < std::size(Groups); ++i)
+            shelf->categories.push_back({Groups[i], GroupGlyphs[i], GroupTones[i]});
+        shelf->states = {"Fitted", "Not Fitted"};
+        shelf->primary = {"Fit", &FitEntry, 1, std::format("Fits a new one in this slot. {}", Gone), "Fits a new one in its slot."};
+        shelf->secondary = {"Remove", &RemoveEntry, 1, std::format("Takes the part out. {}", Gone), "Takes the part out."};
+        // Never locks. It's asked for the selected entry, which is the one to mark on the car.
+        shelf->lock = [](const browse::Entry& entry) {
+            std::scoped_lock guard(lock);
+            if (const auto found = listed.find(entry.key); found != listed.end())
+                Mark(found->second);
+            return std::string{};
+        };
+        shelf->more = &More;
+        shelf->art = [](uint64_t key, xt::ui::icons::Image& image) {
+            const auto found = Find(key);
+            return found && ui::icons::Art(found->part.icon, image);
+        };
+        shelf->extras = builds::Buttons();
+        catalog::AddBrowser(page, "Parts", shelf);
+        Lock(*shelf, nullptr, &game::HasCarManager);
         ticker::WhileMenuOpen(&Watch);
-        // The part whose row has focus, on the car.
+        // The selected entry's slot, on the car.
         world::AddSource([] { return GetTickCount64() - markedAt < 250; }, [](std::vector<world::Marker>& markers) {
             ue::FName tag;
             std::string name;

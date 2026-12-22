@@ -138,6 +138,10 @@ namespace tpdm::ui::icons
     // Any thread. The icon of an item's texture, by its package like /Game/UI/Icons/00_Item_Icons/Car_Parts/ENGINE/ENGINE-T3.
     // Only the folders items keep their icons in are read, to keep the atlas small. None for any other.
     Icon Item(std::string_view package);
+
+    // Any thread, once the atlas is ready. An icon's picture at full size, read again from the paks, for a list that
+    // shows it big. False for one that wasn't read.
+    bool Art(Icon icon, xt::ui::icons::Image& image);
     // Any thread. The first picture read from a folder, like /Game/Gameplay/Inventory/Items/Car/Cosmetic/License_Plate/
     // Melicht_01/T_, for an item that has no icon of its own. None when there isn't one.
     Icon PictureIn(std::string_view folder);

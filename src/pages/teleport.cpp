@@ -4,6 +4,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <format>
 #include <memory>
 #include <mutex>
@@ -14,6 +15,7 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+#include <windows.h>
 
 #include "core/engine.h"
 #include "game/finder.h"
@@ -26,6 +28,7 @@
 #include "pages/stations.h"
 #include "tpdm.h"
 #include "xt/core/log.h"
+#include "xt/features/browser.h"
 #include "xt/features/catalog.h"
 #include "xt/features/ticker.h"
 
@@ -34,6 +37,8 @@ namespace tpdm::pages
     namespace
     {
         using ui::icons::Icon;
+        using xt::Browser;
+        namespace browse = xt::browse;
 
         // A kind of place you can go to. One with a flag only counts while the flag reads `wanted`.
         struct Place
@@ -562,19 +567,6 @@ namespace tpdm::pages
             return Also(std::move(needs), [&metres, why] { return metres < 0 ? why : std::string{}; });
         }
 
-        Button* PlaceRow(size_t kind)
-        {
-            const auto& place = Places[kind];
-            const auto missing = NewMissing();
-            auto* row = JobButton(place.id, place.label, place.help,
-                [missing, kind] { PostJob([missing, kind] { GoTo(missing, kind); }); });
-            Lock(*row, missing);
-            row->hidden = [kind] { return Shared().metres[kind] < 0; };
-            row->value = [kind] { return Distance(Shared().metres[kind]); };
-            row->icon = place.icon;
-            return row;
-        }
-
         // Marks open roads out, gateways and anchors still out there while their toggles are on. The finder's classes
         // follow Kind, then every other transition, which counts as a road out too.
         void MarkPlaces(Toggle* exits, Toggle* anchors)
@@ -618,22 +610,119 @@ namespace tpdm::pages
                 });
         }
 
-        Button* LandmarkRow(size_t mark)
+        // The Nearby tab's categories, in the order it lists them.
+        enum Shelf : int
         {
-            const auto& landmark = Landmarks[mark];
-            const auto missing = NewMissing();
-            auto* row = JobButton(landmark.id, landmark.label, landmark.help,
-                [missing, mark] { PostJob([missing, mark] { GoToLandmark(missing, mark); }); });
-            Lock(*row, missing);
-            row->hidden = [mark] { return Shared().marks[mark] < 0; };
-            row->value = [mark] { return Distance(Shared().marks[mark]); };
-            row->icon = landmark.icon;
-            return row;
+            Ways,
+            Loot,
+            Stops,
+            Buildings,
+            Garage,
+        };
+
+        Shelf ShelfOf(size_t kind)
+        {
+            if (kind == Anchor || kind == Exit || kind == Gateway)
+                return Ways;
+            return kind == Chest || kind == Box ? Loot : Stops;
         }
 
-        std::string NothingHere()
+        // An entry's key says what it is: a place kind from PlaceKey, a landmark from LandmarkKey or a garage station
+        // from StationKey. None is 0, since the menu takes that for no entry.
+        constexpr uint64_t PlaceKey = 1;
+        constexpr uint64_t LandmarkKey = 100;
+        constexpr uint64_t StationKey = 1000;
+        static_assert(PlaceKey + Kinds <= LandmarkKey && LandmarkKey + Marks <= StationKey);
+
+        // Set when a kind of place turns out to need a piece of the game this version doesn't have.
+        std::array<Missing, Kinds> placeMissing;
+        std::array<Missing, Marks> markMissing;
+        Missing stationMissing;
+
+        const Missing& MissingFor(uint64_t key)
         {
-            return game::HasPlayer() ? "Nothing to go to in this map" : "Load a save first";
+            if (key >= StationKey)
+                return stationMissing;
+            return key >= LandmarkKey ? markMissing[key - LandmarkKey] : placeMissing[key - PlaceKey];
+        }
+
+        Icon IconFor(uint64_t key)
+        {
+            if (key >= StationKey)
+                return Icon::Garage;
+            return key >= LandmarkKey ? Landmarks[key - LandmarkKey].icon : Places[key - PlaceKey].icon;
+        }
+
+        // Any thread. Every place this map has, from what the page last read.
+        std::vector<browse::Entry> NearbyList()
+        {
+            std::vector<browse::Entry> list;
+            const auto add = [&list](uint64_t key, std::string name, std::string detail, Shelf shelf, float metres) {
+                browse::Entry entry;
+                entry.key = key;
+                entry.name = std::move(name);
+                entry.detail = std::move(detail);
+                entry.category = shelf;
+                entry.values[0] = metres;
+                list.push_back(std::move(entry));
+            };
+            auto& scan = Shared();
+            for (size_t kind = 0; kind < Kinds; ++kind)
+                if (const float metres = scan.metres[kind]; metres >= 0)
+                    add(PlaceKey + kind, Places[kind].label, Places[kind].help, ShelfOf(kind), metres);
+            for (size_t mark = 0; mark < Marks; ++mark)
+                if (const float metres = scan.marks[mark]; metres >= 0)
+                    add(LandmarkKey + mark, Landmarks[mark].label, Landmarks[mark].help, mark == Tape ? Loot : Buildings, metres);
+            for (auto& station : stations::List())
+                add(StationKey + station.id, std::move(station.name), "A station in the garage.", Garage, station.metres);
+            return list;
+        }
+
+        // Game thread.
+        void GoToEntry(uint64_t key)
+        {
+            const auto& missing = MissingFor(key);
+            if (key >= StationKey)
+                stations::Go(missing, key - StationKey);
+            else if (key >= LandmarkKey)
+                GoToLandmark(missing, key - LandmarkKey);
+            else
+                GoTo(missing, key - PlaceKey);
+        }
+
+        // The tab of every place this map has, nearest first, since each kind only shows while there is one.
+        void AddNearby(catalog::Page& page)
+        {
+            for (auto& missing : placeMissing)
+                missing = NewMissing();
+            for (auto& missing : markMissing)
+                missing = NewMissing();
+            stationMissing = NewMissing();
+
+            auto* places = catalog::Make<Browser>("teleport.nearby", "Nearby", "The nearest of each place in this map.");
+            places->categories = {{"Anchors and Exits", "beacon", "amber"}, {"Loot", "crate", "emerald"},
+                {"Stops and Stations", "fuel", "cyan"}, {"Buildings", "cabin", "purple"}, {"Garage", "wrench", "blue"}};
+            places->columns = {{"Distance", " m", Distance}};
+            places->primary = {"Go",
+                [](const browse::Entry& entry, int) { return Heard([key = entry.key] { GoToEntry(key); }); }, 1, "",
+                "Takes you, or your car, there."};
+            places->lock = [](const browse::Entry& entry) {
+                return *MissingFor(entry.key) ? std::string("Not available in this version") : std::string{};
+            };
+            places->art = [](uint64_t key, xt::ui::icons::Image& image) { return ui::icons::Art(IconFor(key), image); };
+            catalog::AddBrowser(page, "Nearby", places);
+            // Nearest first.
+            places->sort->Pick(2);
+            Lock(*places);
+
+            stations::Start();
+            ticker::WhileMenuOpen([places, next = uint64_t{0}]() mutable {
+                const uint64_t now = GetTickCount64();
+                if (now < next)
+                    return;
+                next = now + 1000;
+                places->Set(NearbyList());
+            });
         }
 
         // The car faces the way it did when the spot was saved.
@@ -708,13 +797,10 @@ namespace tpdm::pages
         auto& page = AddPage("Teleport", "map-pin");
         page.icon = Icon::Gateway;
         auto& trips = AddTab(page, "Travel");
-        // One tab for every place, since a row hides while its map has none.
-        auto& nearby = AddTab(page, "Nearby");
+        AddNearby(page);
         auto& saved = AddTab(page, "Saved");
         auto& car = AddTab(page, "Car");
         route::AddTab(page);
-        nearby.empty = &NothingHere;
-        stations::Add(nearby);
         AddCarMoves(car);
 
         auto& scan = Shared();
@@ -758,34 +844,16 @@ namespace tpdm::pages
         clear->hidden = [] { return !game::HasWaypoint(); };
         clear->icon = Icon::Deny;
 
-        std::array<Button*, Kinds> rows;
-        for (size_t kind = 0; kind < Kinds; ++kind)
-            rows[kind] = PlaceRow(kind);
-
         auto* exits = Make<Toggle>("world.markers.exits", "Mark Exits", "Marks roads out and gateways.");
         auto* anchors = Make<Toggle>("world.markers.anchors", "Mark Anchors", "Marks every anchor still out there.");
         exits->block = anchors->block = NeedsGame();
         exits->icon = Icon::Exit;
         anchors->icon = Icon::Anchor;
         MarkPlaces(exits, anchors);
-        rows[Anchor]->options = {anchors};
-        rows[Exit]->options = {exits};
-        rows[Gateway]->options = {exits};
 
         Add(trips, "Go To", {aim, pin, back}).Look("crosshair", "blue");
         Add(trips, "Map Pin", {pinAim, clear}).Look("map-pin", "rose");
         Add(saved, "This Spot", {save}).Look("bookmark", "emerald");
-        std::array<Button*, Marks> marks;
-        for (size_t mark = 0; mark < Marks; ++mark)
-            marks[mark] = LandmarkRow(mark);
-
-        Add(nearby, "Anchors and Exits", {rows[Anchor], rows[Exit], rows[Gateway]}).Look("beacon", "amber");
-        Add(nearby, "Loot", {rows[Chest], rows[Box], marks[Tape]}).Look("crate", "emerald");
-        Add(nearby, "Stops and Stations",
-            {rows[Stop], rows[Heart], rows[Pacemaker], rows[Trader], rows[Gas], rows[Bench], rows[Transmuter], rows[Dumpster],
-                rows[Vending]}).Look("fuel", "cyan");
-        Add(nearby, "Buildings",
-            {marks[Cabin], marks[House], marks[SwampHouse], marks[Barn], marks[Town], marks[Building], marks[Trailer],
-                marks[Tower], marks[Radio], marks[Power], marks[GasStation], marks[TrainCar]}).Look("cabin", "purple");
+        Add(trips, "Markers", {exits, anchors}).Look("eye", "amber");
     }
 }

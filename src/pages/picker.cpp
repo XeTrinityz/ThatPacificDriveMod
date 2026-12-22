@@ -4,36 +4,40 @@
 #include <atomic>
 #include <cctype>
 #include <cstdint>
-#include <deque>
 #include <format>
-#include <memory>
 #include <string>
 #include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
-#include <windows.h>
 
 #include "core/engine.h"
-#include "core/gamethread.h"
 #include "game/game.h"
 #include "game/inventory.h"
 #include "pages/common.h"
 #include "tpdm.h"
+#include "ui/icons.h"
 #include "xt/core/log.h"
+#include "xt/features/browser.h"
 #include "xt/features/ticker.h"
 
 namespace tpdm::pages::picker
 {
     namespace
     {
-        // In the order the Category row lists them. Only the last one shows story items.
+        using xt::Browser;
+        namespace browse = xt::browse;
+
+        // In the order the browser lists them.
         constexpr const char* Categories[] = {"Resources", "Tools", "Car Parts", "Paint and Decals", "Garage", "Equipment",
             "Tapes", "Story"};
+        constexpr const char* Glyphs[] = {"crate", "wrench", "engine", "spray-can", "hammer", "backpack", "cassette", "book"};
+        constexpr const char* Tones[] = {"amber", "blue", "cyan", "rose", "teal", "emerald", "purple", "amber"};
         constexpr int CarPartsCategory = 2;
         constexpr int CosmeticsCategory = 3;
         constexpr int Story = 7;
         static_assert(std::size(Categories) == Story + 1);
+        static_assert(std::size(Glyphs) == std::size(Categories) && std::size(Tones) == std::size(Categories));
 
         // In the order of the Add To row.
         enum Destination
@@ -43,12 +47,9 @@ namespace tpdm::pages::picker
             Locker,
             Feet,
         };
-        constexpr const wchar_t* Places[] = {L"your backpack", L"the trunk", L"a garage locker", L"your feet"};
-        constexpr const char* PlaceNames[] = {"backpack", "trunk", "garage locker", "feet"};
-        // In the order of the Amount row. 0 is a full stack.
-        constexpr int Amounts[] = {1, 5, 0};
+        constexpr const char* Places[] = {"your backpack", "the trunk", "a garage locker", "your feet"};
 
-        struct Entry
+        struct Item
         {
             ue::UObject* archetype;
             std::string name;
@@ -58,37 +59,14 @@ namespace tpdm::pages::picker
         };
 
         // Filled on the game thread, then only read once `ready` says so.
-        std::vector<Entry> entries;
+        std::vector<Item> entries;
         std::atomic<bool> ready = false;
-        // When the menu last listed the tab. The list is only built once it has.
-        std::atomic<uint64_t> askedAt = 0;
         // Game thread. The item kinds still to look at.
         std::vector<ue::UObject*> pending;
         bool walked = false;
 
-        // A list row and what it's found by. Render thread.
-        struct Row
-        {
-            std::unique_ptr<Button> button;
-            std::string lower;
-            int category;
-        };
-        std::deque<Row> rows;
-        std::vector<catalog::Section> sections;
-        bool built = false;
-        std::string typed;
-        std::string search;
-        Choice* category = nullptr;
+        Browser* shelf = nullptr;
         Choice* to = nullptr;
-        Choice* amount = nullptr;
-
-        std::string Lower(std::string_view text)
-        {
-            std::string out(text);
-            for (auto& c : out)
-                c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            return out;
-        }
 
         // A folder name as a heading, like ExteriorGadgets as Exterior Gadgets.
         std::string Spaced(std::string_view folder)
@@ -158,11 +136,11 @@ namespace tpdm::pages::picker
             return texture && engine::Name(texture).find("PLACEHOLDER_PROTOTYPE") != std::string::npos;
         }
 
-        // Game thread, while the menu is open. Builds the list once the tab shows: every item kind is found in one
-        // pass, then named a hundred a tick, since each name is a call into the game.
+        // Game thread, while the menu is open. Builds the list once a save is loaded, since that's when every item
+        // kind is: they are found in one pass, then named a hundred a tick, since each name is a call into the game.
         void Build()
         {
-            if (ready || GetTickCount64() - askedAt > 1000)
+            if (ready || !game::HasInventoryManager())
                 return;
             if (!walked)
             {
@@ -194,27 +172,36 @@ namespace tpdm::pages::picker
             }
             if (!pending.empty())
                 return;
-            std::ranges::sort(entries, {}, [](const Entry& entry) { return std::tie(entry.category, entry.section, entry.name); });
+            std::ranges::sort(entries, {}, [](const Item& entry) { return std::tie(entry.category, entry.section, entry.name); });
             log::Info("add tab lists {} items", entries.size());
+            std::vector<browse::Entry> list;
+            list.reserve(entries.size());
+            for (size_t i = 0; i < entries.size(); ++i)
+            {
+                const Item& item = entries[i];
+                browse::Entry entry;
+                // From 1, since the menu takes 0 for no entry.
+                entry.key = i + 1;
+                entry.name = item.name;
+                entry.detail = item.section;
+                entry.category = item.category;
+                // A category with one heading of its own name needs no heading.
+                if (item.section != Categories[item.category])
+                    entry.group = item.section;
+                list.push_back(std::move(entry));
+            }
+            // Before the list goes out, since the art is asked for as soon as an entry shows.
             ready = true;
-        }
-
-        std::wstring Wide(const std::string& text)
-        {
-            const int size = MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
-            std::wstring out(static_cast<size_t>(std::max(size, 0)), L'\0');
-            if (size > 0)
-                MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), out.data(), size);
-            return out;
+            shelf->Set(std::move(list));
         }
 
         // Game thread. Adds `count` of the item where the player picked, or a full stack when it's 0, and says how it
-        // went in the game's own alert.
-        void Give(ue::UObject* archetype, const std::string& name, int where, int count)
+        // went.
+        browse::Outcome Give(ue::UObject* archetype, const std::string& name, int where, int count)
         {
             const auto manager = game::InventoryManager();
             if (!manager || !game::Player())
-                return;
+                return {"Load a save first", true};
             if (count <= 0)
                 count = std::max(1, game::Return<int32_t>(archetype, "GetStackSize", {}).value_or(1));
             std::vector<ue::UObject*> containers;
@@ -231,10 +218,7 @@ namespace tpdm::pages::picker
                         containers.push_back(locker.container);
             std::erase(containers, nullptr);
             if (where != Feet && containers.empty())
-            {
-                Alert(where == Locker ? L"A garage locker needs you in the garage" : L"The game has nowhere to put it");
-                return;
-            }
+                return {where == Locker ? "A garage locker needs you in the garage" : "The game has nowhere to put it", true};
 
             int added = 0;
             for (; added < count; ++added)
@@ -247,64 +231,15 @@ namespace tpdm::pages::picker
                 if (!placed)
                     break;
             }
-            log::Info("add tab: {} of {} {} to {}", added, count, name, PlaceNames[where]);
             const auto place = Places[where];
+            log::Info("add tab: {} of {} {} to {}", added, count, name, place);
             if (added == count)
-                Tell(where == Feet ? std::format(L"Dropped {} {} at your feet", added, Wide(name))
-                                    : std::format(L"Added {} {} to {}", added, Wide(name), place));
-            else if (added == 0)
-                Alert(where == Feet ? std::wstring(L"Couldn't drop it here") : std::format(L"No room in {}", place));
-            else
-                Alert(std::format(L"Added {} of {} {}. No room for the rest", added, count, Wide(name)));
+                return {where == Feet ? std::format("Dropped {} {} at your feet", added, name)
+                                      : std::format("Added {} {} to {}", added, name, place)};
+            if (added == 0)
+                return {where == Feet ? std::string("Couldn't drop it here") : std::format("No room in {}", place), true};
+            return {std::format("Added {} of {} {}. No room for the rest", added, count, name), true};
         }
-
-        bool Shows(const Row& row)
-        {
-            const int picked = category->Index();
-            if (search.empty())
-                return row.category == picked;
-            // A search looks through every category but the story items, unless that's the one picked.
-            if (row.category == Story && picked != Story)
-                return false;
-            return row.lower.find(search) != std::string::npos;
-        }
-
-        // Render thread. One section per heading, made once the list is built.
-        const std::vector<catalog::Section>& Sections()
-        {
-            askedAt = GetTickCount64();
-            if (built || !ready)
-                return sections;
-            built = true;
-            int last = -1;
-            for (size_t i = 0; i < entries.size(); ++i)
-            {
-                const auto& entry = entries[i];
-                if (sections.empty() || entry.category != last || sections.back().heading != entry.section)
-                    sections.push_back(NewSection(entry.section, nullptr, {}));
-                last = entry.category;
-                auto& row = rows.emplace_back();
-                row.lower = Lower(entry.name);
-                row.category = entry.category;
-                row.button = NewJobButton(std::format("items.add.item_{}", i), entry.name, "Adds it where Add To says.",
-                    [archetype = entry.archetype, name = entry.name] {
-                        const int where = to->Index();
-                        const int count = Amounts[amount->Index()];
-                        PostJob([archetype, name, where, count] { Give(archetype, name, where, count); });
-                    });
-                Lock(*row.button, nullptr, &game::HasInventoryManager);
-                row.button->value = [] { return std::string("Add"); };
-                row.button->icon = entry.icon;
-                row.button->hidden = [&row] { return !Shows(row); };
-                sections.back().rows.push_back(row.button.get());
-            }
-            return sections;
-        }
-    }
-
-    void Want()
-    {
-        askedAt = GetTickCount64();
     }
 
     std::vector<std::pair<ue::UObject*, std::string>> CarParts()
@@ -329,41 +264,33 @@ namespace tpdm::pages::picker
         return items;
     }
 
-    void AddTab(catalog::Page& page, std::vector<Feature*> kits)
+    void AddTab(catalog::Page& page, std::vector<Button*> kits)
     {
-        using namespace catalog;
         using ui::icons::Icon;
-        auto& tab = catalog::AddTab(page, "Add");
+        shelf = catalog::Make<Browser>("items.add", "Add", "Every item the game hands out.");
+        for (size_t i = 0; i < std::size(Categories); ++i)
+            shelf->categories.push_back({Categories[i], Glyphs[i], Tones[i]});
+        shelf->primary = {"Add",
+            [](const browse::Entry& entry, int count) {
+                const Item& item = entries[entry.key - 1];
+                return Give(item.archetype, item.name, to->Index(), count == browse::Max ? 0 : count);
+            },
+            10, "", "Goes where Add To says. Max is a full stack.", true};
+        shelf->art = [](uint64_t key, xt::ui::icons::Image& image) {
+            return ready && key >= 1 && key <= entries.size() && ui::icons::Art(entries[key - 1].icon, image);
+        };
 
-        auto* find = Make<TextField>("items.add.search", "Search", "Finds items by name, in every category.",
-            [] { return typed; },
-            [](std::string text) {
-                search = Lower(text);
-                typed = std::move(text);
-            });
-        find->blank = true;
-        category = Make<Choice>("items.add.category", "Category", "Which items the list shows.",
-            std::vector<std::string>(std::begin(Categories), std::end(Categories)));
-        category->saved = false;
         // Labels are saved, so new ones go on the end.
-        to = Make<Choice>("items.add.to", "Add To", "Where added items go.",
+        to = catalog::Make<Choice>("items.add.to", "Add To", "Where added items go.",
             std::vector<std::string>{"Backpack", "Trunk", "Garage Locker", "At Your Feet"});
-        amount = Make<Choice>("items.add.amount", "Amount", "How many each press adds.",
-            std::vector<std::string>{"One", "Five", "A Full Stack"});
-        // Settings for adding, not changes to the game, so Turn Everything Off and the on counts leave them alone.
-        category->preference = to->preference = amount->preference = true;
-        find->icon = Icon::Search;
-        category->icon = Icon::Items;
+        // A setting for adding, not a change to the game, so Turn Everything Off and the on counts leave it alone.
+        to->preference = true;
         to->icon = Icon::Backpack;
-        amount->icon = Icon::Amount;
+        shelf->picks = {to};
+        shelf->extras = std::move(kits);
 
-        auto* kit = Make<Group>("items.add.kits", "Add a Kit", "A ready-made set of items in one go.");
-        kit->options = std::move(kits);
-        kit->icon = Icon::Tools;
-
-        Add(tab, "Find", {find, category}).Look("search", "blue");
-        Add(tab, "Add", {to, amount, kit}).Look("plus", "emerald");
-        tab.more = &Sections;
+        catalog::AddBrowser(page, "Add", shelf);
+        Lock(*shelf, nullptr, &game::HasInventoryManager);
         ticker::WhileMenuOpen(&Build);
     }
 }

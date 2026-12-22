@@ -20,6 +20,7 @@
 #include "tpdm.h"
 #include "ui/icons.h"
 #include "xt/toast.h"
+#include "xt/features/browser.h"
 #include "xt/features/catalog.h"
 #include "xt/features/feature.h"
 
@@ -74,6 +75,8 @@ namespace tpdm::pages
         // Game thread. The row whose job is running, and whether the job has said anything yet.
         inline Feature* row = nullptr;
         inline bool said = false;
+        // Game thread. Where a browser action's job puts what it has to say, for the browser to show.
+        inline xt::browse::Outcome* heard = nullptr;
         // The button being pressed, on the thread that pressed it.
         inline thread_local Feature* pressed = nullptr;
 
@@ -82,7 +85,9 @@ namespace tpdm::pages
             const int wide = static_cast<int>(message.size());
             std::string text(static_cast<size_t>(WideCharToMultiByte(CP_UTF8, 0, message.data(), wide, nullptr, 0, nullptr, nullptr)), '\0');
             WideCharToMultiByte(CP_UTF8, 0, message.data(), wide, text.data(), static_cast<int>(text.size()), nullptr, nullptr);
-            if (row)
+            if (heard)
+                *heard = {std::move(text), failed};
+            else if (row)
             {
                 said = true;
                 row->Flash(std::move(text), failed);
@@ -104,6 +109,17 @@ namespace tpdm::pages
     inline void Tell(const std::wstring& message)
     {
         report::Say(message, false);
+    }
+
+    // Game thread. Runs a job for a browser's action and hands back what it said, or Done.
+    template <class Job>
+    xt::browse::Outcome Heard(Job&& job)
+    {
+        xt::browse::Outcome said;
+        report::heard = &said;
+        job();
+        report::heard = nullptr;
+        return said;
     }
 
     // Game thread. Runs a row's job, then says Done under the row's name unless the job said something itself.

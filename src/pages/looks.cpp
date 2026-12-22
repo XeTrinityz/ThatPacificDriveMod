@@ -27,6 +27,7 @@
 #include "pages/picker.h"
 #include "tpdm.h"
 #include "xt/core/log.h"
+#include "xt/features/browser.h"
 #include "xt/features/ticker.h"
 
 namespace tpdm::pages::looks
@@ -34,6 +35,8 @@ namespace tpdm::pages::looks
     namespace
     {
         using Icon = ui::icons::Icon;
+        using xt::Browser;
+        namespace browse = xt::browse;
 
         // Every paintable part carries one of these. SetPaint and SetDecal keep the palette on the part's own item, so
         // it stays in the save, then redraw the part. The game's own spray cans and its colour reset go through them.
@@ -135,28 +138,27 @@ namespace tpdm::pages::looks
             {"Year of the Dragon", "BP_Palette_Decal_YotD_01_C", "ActorTags.Properties.Decal.YotD"},
         };
 
-        // The cosmetic slots, in the order the tab lists them. A slot this car doesn't have isn't shown.
-        // `icon` is the slot's tab in the game's cosmetics editor, shown while the slot is empty.
+        // The cosmetic slots, in the order the Cosmetics tab lists them. `glyph` is the kit's picture for the slot.
         struct CosmeticSlot
         {
             const wchar_t* tag;
             const char* label;
-            Icon icon = Icon::EmptySlot;
+            const char* glyph;
         };
         constexpr CosmeticSlot CosmeticSlots[] = {
-            {L"Car.Equip.Cosmetics.HoodOrnament", "Hood Ornament", Icon::SlotHoodOrnament},
-            {L"Car.Equip.Cosmetics.Antenna", "Antenna", Icon::SlotAntenna},
-            {L"Car.Equip.Cosmetics.Headlight", "Headlights"},
-            {L"Car.Equip.Cosmetics.LicensePlate", "License Plate"},
-            {L"Car.Equip.Cosmetics.Sticker.L", "Left Sticker", Icon::SlotSticker},
-            {L"Car.Equip.Cosmetics.Sticker.R", "Right Sticker", Icon::SlotSticker},
-            {L"Car.Equip.Cosmetics.SteeringWheel", "Steering Wheel", Icon::SlotSteeringWheel},
-            {L"Car.Equip.Cosmetics.Shifter", "Shifter", Icon::SlotShifter},
-            {L"Car.Equip.Cosmetics.Mirror", "Mirror", Icon::SlotMirror},
-            {L"Car.Equip.Cosmetics.Bobblehead", "Bobblehead", Icon::SlotBobblehead},
-            {L"Car.Equip.Cosmetics.DashTwo", "Dashboard"},
-            {L"Car.Equip.Cosmetics.DashThree", "Dashboard 2"},
-            {L"Car.Equip.Cosmetics.Keychain", "Keychain"},
+            {L"Car.Equip.Cosmetics.HoodOrnament", "Hood Ornament", "star"},
+            {L"Car.Equip.Cosmetics.Antenna", "Antenna", "radio"},
+            {L"Car.Equip.Cosmetics.Headlight", "Headlights", "headlight"},
+            {L"Car.Equip.Cosmetics.LicensePlate", "License Plate", "bookmark"},
+            {L"Car.Equip.Cosmetics.Sticker.L", "Left Sticker", "sticker"},
+            {L"Car.Equip.Cosmetics.Sticker.R", "Right Sticker", "sticker"},
+            {L"Car.Equip.Cosmetics.SteeringWheel", "Steering Wheel", "handlebars"},
+            {L"Car.Equip.Cosmetics.Shifter", "Shifter", "gear"},
+            {L"Car.Equip.Cosmetics.Mirror", "Mirror", "eye"},
+            {L"Car.Equip.Cosmetics.Bobblehead", "Bobblehead", "user"},
+            {L"Car.Equip.Cosmetics.DashTwo", "Dashboard", "gauge"},
+            {L"Car.Equip.Cosmetics.DashThree", "Dashboard 2", "gauge"},
+            {L"Car.Equip.Cosmetics.Keychain", "Keychain", "key"},
         };
         constexpr size_t CosmeticCount = std::size(CosmeticSlots);
 
@@ -220,23 +222,21 @@ namespace tpdm::pages::looks
             bool decals = false;
         };
 
-        // A cosmetic slot as last read.
-        struct Cosmetic
+        // A cosmetic in a slot it fits, which is one entry of the Cosmetics tab.
+        struct Fit
         {
-            size_t slot = 0;
             ue::FName tag{};
             ue::UObject* kind = nullptr;
-            std::string item;
             Icon icon{};
-            // Every cosmetic that fits, once it's been worked out.
-            std::vector<std::pair<ue::UObject*, std::string>> fits;
         };
 
         std::mutex lock;
         std::vector<Part> latestParts;
-        std::vector<Cosmetic> latestCosmetics;
         uint64_t version = 0;
-        // When the menu last listed the tab. Reading stops a second after it stops.
+        // By entry key. Under `lock`, since the art is read off the game thread.
+        std::unordered_map<uint64_t, Fit> fitOf;
+        Browser* shelf = nullptr;
+        // When the menu last listed the Looks tab. Its parts stop being read a second after it stops.
         std::atomic<uint64_t> askedAt = 0;
         // Game thread.
         uint64_t nextRead = 0;
@@ -382,20 +382,23 @@ namespace tpdm::pages::looks
         }
 
         // Game thread. Fits a cosmetic of that kind, or takes the one there off when `kind` is null. The old one is
-        // gone, since any of them can be fitted again from here.
-        void FitCosmetic(ue::FName tag, ue::UObject* kind)
+        // gone, since any of them can be fitted again from here. Says why when it couldn't.
+        const char* FitCosmetic(ue::FName tag, ue::UObject* kind)
         {
             const auto container = inventory::Equipped();
             const auto slot = container ? game::Return<ue::UObject*>(container, "GetSlot",
                                               [tag](game::Params& params) { return params.Set("Slot", tag); }).value_or(nullptr)
                                         : nullptr;
+            if (!slot)
+                return "The car has no slot for it";
             const auto item = kind ? inventory::NewItem(kind) : nullptr;
-            if (!slot || (kind && !item))
-                return;
-            if (!inventory::Swap(container, tag, slot, item))
-                Alert(L"That doesn't fit there");
-            log::Info("looks: {} in {}", kind ? inventory::Name(kind) : std::string("nothing"), engine::Name(tag));
+            if (kind && !item)
+                return "The game couldn't make one";
+            const bool swapped = inventory::Swap(container, tag, slot, item);
+            log::Info("looks: {} in {}{}", kind ? inventory::Name(kind) : std::string("nothing"), engine::Name(tag),
+                swapped ? "" : ", which didn't take it");
             nextRead = 0;
+            return swapped ? nullptr : "That doesn't fit there";
         }
 
         // Game thread. Whether the kind of item is one of a kind, like every bobblehead and sticker. Paints and decals
@@ -432,7 +435,7 @@ namespace tpdm::pages::looks
             for (const auto item : owned)
                 if (const auto kind = KindOf(item))
                     have.push_back(kind);
-            // The item list is built a little at a time while this tab is open.
+            // The item list is built a little at a time while the menu is open.
             const auto cosmetics = picker::Cosmetics();
             if (cosmetics.empty())
             {
@@ -485,12 +488,57 @@ namespace tpdm::pages::looks
             fitting.emplace(KeyOf(*next), std::move(fits));
         }
 
+        // Game thread. Lists every cosmetic under each slot it fits, when what a slot wears or what fits it has
+        // changed.
+        void ListCosmetics(ue::UObject* manager, const std::vector<ue::FName>& all, const std::vector<ue::FName>& tags)
+        {
+            struct Slot
+            {
+                size_t index;
+                ue::UObject* worn;
+                const std::vector<std::pair<ue::UObject*, std::string>>* fits;
+                bool operator==(const Slot&) const = default;
+            };
+            static std::vector<Slot> listed;
+            std::vector<Slot> slots;
+            for (size_t i = 0; i < tags.size() && i < CosmeticCount; ++i)
+            {
+                const auto tag = tags[i];
+                const auto found = fitting.find(KeyOf(tag));
+                if (found == fitting.end() || std::ranges::none_of(all, [tag](ue::FName slot) { return KeyOf(slot) == KeyOf(tag); }))
+                    continue;
+                slots.push_back({i, KindOf(ItemIn(manager, tag)), &found->second});
+            }
+            if (slots == listed)
+                return;
+            std::vector<browse::Entry> list;
+            std::unordered_map<uint64_t, Fit> fits;
+            for (const auto& slot : slots)
+                for (size_t n = 0; n < slot.fits->size(); ++n)
+                {
+                    const auto& [kind, name] = (*slot.fits)[n];
+                    browse::Entry entry;
+                    // The slot counts from 1, since the menu takes 0 for no entry.
+                    entry.key = static_cast<uint64_t>(slot.index + 1) << 32 | n;
+                    entry.name = name;
+                    entry.detail = CosmeticSlots[slot.index].label;
+                    entry.category = static_cast<int>(slot.index);
+                    entry.state = kind == slot.worn ? 0 : 1;
+                    fits.emplace(entry.key, Fit{tags[slot.index], kind, ItemIcon(kind)});
+                    list.push_back(std::move(entry));
+                }
+            {
+                std::scoped_lock guard(lock);
+                fitOf = std::move(fits);
+            }
+            listed = std::move(slots);
+            shelf->Set(std::move(list));
+        }
+
         // Game thread, while the menu is open.
         void Watch()
         {
             const uint64_t now = GetTickCount64();
-            if (now - askedAt > 1000)
-                return;
             const auto manager = game::CarManager();
             if (!manager || !game::Player())
                 return;
@@ -505,6 +553,9 @@ namespace tpdm::pages::looks
             nextRead = now + 1000;
 
             const auto all = Slots(manager);
+            ListCosmetics(manager, all, cosmeticTags);
+            if (now - askedAt > 1000)
+                return;
             std::vector<Part> parts;
             for (const auto tag : all)
             {
@@ -523,24 +574,17 @@ namespace tpdm::pages::looks
             }
             std::ranges::sort(parts, {}, [](const Part& part) { return std::tie(part.group, part.name); });
 
-            std::vector<Cosmetic> cosmetics;
-            for (size_t i = 0; i < cosmeticTags.size() && i < CosmeticCount; ++i)
-            {
-                const auto tag = cosmeticTags[i];
-                if (std::ranges::none_of(all, [tag](ue::FName slot) { return KeyOf(slot) == KeyOf(tag); }))
-                    continue;
-                Cosmetic cosmetic{i, tag, KindOf(ItemIn(manager, tag))};
-                cosmetic.item = cosmetic.kind ? inventory::Name(cosmetic.kind) : std::string{};
-                cosmetic.icon = ItemIcon(cosmetic.kind);
-                if (const auto found = fitting.find(KeyOf(tag)); found != fitting.end())
-                    cosmetic.fits = found->second;
-                cosmetics.push_back(std::move(cosmetic));
-            }
-
             std::scoped_lock guard(lock);
             latestParts = std::move(parts);
-            latestCosmetics = std::move(cosmetics);
             ++version;
+        }
+
+        // Any thread. What an entry of the Cosmetics tab stands for, when it's still listed.
+        std::optional<Fit> FitFor(uint64_t key)
+        {
+            std::scoped_lock guard(lock);
+            const auto found = fitOf.find(key);
+            return found == fitOf.end() ? std::nullopt : std::optional(found->second);
         }
 
         // A part's row and its options, made the first time it shows and kept for as long as the menu runs. Render
@@ -557,16 +601,6 @@ namespace tpdm::pages::looks
             int shownDecal = -2;
         };
         std::map<uint64_t, PartRows> partRows;
-
-        struct CosmeticRows
-        {
-            std::shared_ptr<Cosmetic> cosmetic = std::make_shared<Cosmetic>();
-            std::unique_ptr<Readout> row;
-            std::unique_ptr<Choice> fit;
-            std::unique_ptr<Button> remove;
-            ue::UObject* shown = nullptr;
-        };
-        std::map<uint64_t, CosmeticRows> cosmeticRows;
 
         std::vector<catalog::Section> sections;
         uint64_t built = 0;
@@ -602,31 +636,6 @@ namespace tpdm::pages::looks
                 [tag](size_t index) { PaintPart(tag, false, index); });
             made.decal = PaletteChoice(IdOf("decal", tag), "Decal", "Puts a decal on this part.", Decals,
                 [tag](size_t index) { PaintPart(tag, true, index); });
-            made.paint->icon = Icon::Brush;
-            made.decal->icon = Icon::Brush;
-            return made;
-        }
-
-        CosmeticRows& NewCosmeticRows(const Cosmetic& read)
-        {
-            auto& made = cosmeticRows[KeyOf(read.tag)];
-            const auto cosmetic = made.cosmetic;
-            const auto tag = read.tag;
-            made.row = std::make_unique<Readout>(IdOf("cosmetic", tag), CosmeticSlots[read.slot].label, "What's fitted here.",
-                std::function<std::string()>{});
-            made.fit = std::make_unique<Choice>(IdOf("fit", tag), "Fit", "Puts one in this slot.", std::vector<std::string>{});
-            made.fit->saved = false;
-            made.fit->run = [cosmetic, fit = made.fit.get(), tag] {
-                const auto index = static_cast<size_t>(fit->Index());
-                if (index < cosmetic->fits.size())
-                    PostJob([tag, kind = cosmetic->fits[index].first] { FitCosmetic(tag, kind); });
-            };
-            Reporting(*made.fit);
-            made.fit->block = [cosmetic] { return cosmetic->fits.empty() ? std::string("Working out what fits") : std::string{}; };
-            made.remove = NewJobButton(IdOf("remove", tag), "Remove", "Takes it off.",
-                [tag] { PostJob([tag] { FitCosmetic(tag, nullptr); }); });
-            made.remove->block = [cosmetic] { return cosmetic->kind ? std::string{} : std::string("Nothing fitted"); };
-            made.remove->icon = Icon::Deny;
             return made;
         }
 
@@ -634,16 +643,13 @@ namespace tpdm::pages::looks
         const std::vector<catalog::Section>& Sections()
         {
             askedAt = GetTickCount64();
-            picker::Want();
             std::vector<Part> parts;
-            std::vector<Cosmetic> cosmetics;
             {
                 std::scoped_lock guard(lock);
                 if (version == built)
                     return sections;
                 built = version;
                 parts = latestParts;
-                cosmetics = latestCosmetics;
             }
             sections.clear();
             for (const auto& read : parts)
@@ -665,24 +671,6 @@ namespace tpdm::pages::looks
                 made.row->options = {made.paint.get()};
                 if (read.decals)
                     made.row->options.push_back(made.decal.get());
-                sections.back().rows.push_back(made.row.get());
-            }
-            if (!cosmetics.empty())
-                sections.push_back(NewSection("Cosmetics", nullptr, {}));
-            for (const auto& read : cosmetics)
-            {
-                auto& made = cosmeticRows.contains(KeyOf(read.tag)) ? cosmeticRows[KeyOf(read.tag)] : NewCosmeticRows(read);
-                *made.cosmetic = read;
-                made.row->Set(read.kind ? read.item : std::string("Empty"));
-                made.row->icon = read.kind && read.icon != Icon{} ? read.icon : CosmeticSlots[read.slot].icon;
-                std::vector<std::string> names;
-                for (const auto& [kind, name] : read.fits)
-                    names.push_back(name);
-                made.fit->SetOptions(std::move(names));
-                if (read.kind && read.kind != made.shown)
-                    made.fit->Load(Stored(read.item));
-                made.shown = read.kind;
-                made.row->options = {made.fit.get(), made.remove.get()};
                 sections.back().rows.push_back(made.row.get());
             }
             return sections;
@@ -717,15 +705,45 @@ namespace tpdm::pages::looks
         station->confirm = "Puts every cosmetic you don't own yet in the Detailing Station. Ones you have are skipped. This "
                            "stays in your save.";
 
-        paint->icon = Icon::Brush;
-        decal->icon = Icon::Brush;
         reset->icon = Icon::Car;
         station->icon = Icon::SlotBobblehead;
         Add(tab, "Whole Car", {paint, decal, reset}).Look("paint", "purple");
         const auto finishRows = finish::Rows();
         Add(tab, "Finish", {finishRows[0], finishRows[1]}).Look("spray-can", "amber");
-        Add(tab, "Detailing Station", {station}).Look("sparkles", "cyan");
         tab.more = &Sections;
+
+        shelf = Make<Browser>("car.cosmetics", "Cosmetics", "Every cosmetic, under each place it fits.");
+        for (const auto& slot : CosmeticSlots)
+            shelf->categories.push_back({slot.label, slot.glyph, "cyan"});
+        shelf->states = {"Fitted", "Not Fitted"};
+        shelf->primary = {"Fit",
+            [](const browse::Entry& entry, int) -> browse::Outcome {
+                const auto fit = FitFor(entry.key);
+                if (!fit)
+                    return {"That one is gone", true};
+                const char* why = FitCosmetic(fit->tag, fit->kind);
+                return why ? browse::Outcome(why, true) : browse::Outcome();
+            },
+            1, "", "Puts it on the car. What was there is gone."};
+        shelf->secondary = {"Remove",
+            [](const browse::Entry& entry, int) -> browse::Outcome {
+                const auto fit = FitFor(entry.key);
+                const auto manager = game::CarManager();
+                if (!fit || !manager)
+                    return {"That one is gone", true};
+                if (KindOf(ItemIn(manager, fit->tag)) != fit->kind)
+                    return {"That one isn't fitted", true};
+                const char* why = FitCosmetic(fit->tag, nullptr);
+                return why ? browse::Outcome(why, true) : browse::Outcome();
+            },
+            1, "", "Takes it off."};
+        shelf->art = [](uint64_t key, xt::ui::icons::Image& image) {
+            const auto fit = FitFor(key);
+            return fit && ui::icons::Art(fit->icon, image);
+        };
+        shelf->extras = {station};
+        catalog::AddBrowser(page, "Cosmetics", shelf);
+        Lock(*shelf, nullptr, &game::HasCarManager);
         ticker::WhileMenuOpen(&Watch);
     }
 }

@@ -374,13 +374,11 @@ namespace tpdm::pages::builds
         }
     }
 
-    Group* FitABuild()
+    std::vector<Button*> Buttons()
     {
-        auto* build = catalog::Make<Group>("car.parts.build", "Fit a Build", "A full set of parts in one go.");
-        build->options.push_back(DefaultButton());
+        std::vector<Button*> buttons = {DefaultButton()};
         for (const auto& each : Builds)
-            build->options.push_back(BuildButton(each));
-        build->icon = ui::icons::Icon::Car;
-        return build;
+            buttons.push_back(BuildButton(each));
+        return buttons;
     }
 }

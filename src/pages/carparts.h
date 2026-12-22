@@ -8,7 +8,7 @@
 #include "tpdm.h"
 #include "xt/features/catalog.h"
 
-// The Car page's Parts tab: the builds, then every slot the game lets you swap a part in, with what's fitted there.
+// The Car page's Parts tab: a browser of every part under each slot it fits, with what's fitted there, and the builds.
 namespace tpdm::pages::carparts
 {
     // Before the first frame.
