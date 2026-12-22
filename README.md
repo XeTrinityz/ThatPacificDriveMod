@@ -1,0 +1,119 @@
+# That Pacific Drive Mod
+
+An in-game mod menu for Pacific Drive on PC. It works with keyboard and mouse or a controller, and nothing changes in the game until you turn a row on.
+
+The menu runs on [xtkit](https://github.com/XeTrinityz/xtkit), the kit my mods share.
+
+## What it does
+
+The menu has a page for each part of the game.
+
+- Player: Invincibility, no fall, storm or radiation damage, health regen, movement speed, jump height, kick strength and noclip. The Tools tab has unbreakable tools, tool power, vacuum reach, harvest yield and instant scanning. The Camera tab has a free camera, Hide HUD and third person.
+- Car: Infinite fuel and battery, an unbreakable car, repair and refuel. The Parts tab lists every slot with its part and health, to repair, remove or swap, plus builds that fit a full set. There are tabs for upgrades, handling, and looks with paint, decals and cosmetics.
+- Teleport: Go to the crosshair or your map pin, to the nearest anchor, exit, gateway, loot or building, or to a spot you saved. Bring the car to you, go back to the garage, open a gateway and reveal the route map.
+- World: Weather, time of day and clock speed. The Run tab has the storm timer, zone events, anomalies and radiation. The Progress tab has the main story, research, equipment, the logbook and expeditions.
+- Items: An inventory editor for the backpack, trunk, lockers and currencies. Add any item in the game. There are tabs for crafting and for stack, item and container sizes.
+- Settings: Layout, menu size and side, opacity, the open key and the controller options.
+
+Most rows are switches, and turning one off puts the game back. Rows that are on stay on through loads and game restarts. The free camera always starts off. Some rows are one-off actions. Anything that changes your save for good asks first.
+
+Rows that can't work right now, like car rows in the main menu, show a lock and the reason.
+
+## Requirements
+
+- Pacific Drive on Steam.
+- [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) x64. It comes in the zip as `winmm.dll`.
+- DirectX 11 or DirectX 12.
+
+## Install
+
+1. Open the game folder. In Steam, right-click Pacific Drive, then Manage, then Browse local files.
+2. Copy the `PenDriverPro` folder from the zip into it and let it merge. You end up with `winmm.dll` next to `PenDriverPro-Win64-Shipping.exe` in `PenDriverPro\Binaries\Win64`, and `plugins\ThatPacificDriveMod.asi` beside it.
+3. Start the game.
+
+If another mod already gave you an ASI loader as `winmm.dll`, `version.dll` or `dinput8.dll`, keep yours and copy only the `plugins` folder.
+
+When you update, copy the new files over the old ones. Your settings stay.
+
+## Controls
+
+The menu has two layouts. Keyboard and mouse gets a window you click around in. A controller gets a sheet at the side of the screen. It follows whatever you used last, and Settings can pin one.
+
+| Action | Keyboard | Controller |
+|---|---|---|
+| Open or close | F1 | Both sticks pressed in |
+| Use the mouse in the menu | F2 | |
+| Move | Arrow keys | D-pad |
+| Change a value | Left, Right | D-pad left, right |
+| Select or toggle | Enter | A |
+| Back | Backspace | B |
+| Previous or next tab | Page Up, Page Down | LB, RB |
+| Reset a row | Delete | Y |
+| A row's options | Space | X |
+
+Delete and Space work in the controller layout. In the keyboard and mouse layout you use the mouse for those.
+
+The game keeps running while the menu is open, so you can drive with it up. You can change the open key in Settings, and turn off opening with the sticks there too.
+
+While the free camera is on, it takes the keys, mouse and sticks it flies with. Its controls show at the top of the screen. T, Y or Triangle puts you where the camera is, and in the car the car comes too.
+
+## Settings and logs
+
+Everything lives in `Win64\plugins\ThatPacificDriveMod`.
+
+- `settings.toml` holds your settings. Delete it to go back to defaults.
+- `spots.toml` holds the spots you saved on the Teleport page.
+- `logs\ThatPacificDriveMod.log` is this run. `logs\ThatPacificDriveMod.prev.log` is the run before.
+
+## Other mods
+
+The mod changes no game files. Pak mods work beside it.
+
+If a game update breaks something, the rows that need it lock with a reason and the rest of the menu keeps working.
+
+## Reporting a problem
+
+Send `ThatPacificDriveMod.log` from the run where it went wrong. If the game crashed or you restarted it, send `ThatPacificDriveMod.prev.log` too.
+
+## Known limits
+
+- HDR is not handled. The menu is drawn for SDR.
+- The game has no player model, so in third person you show as a plain grey figure that carries the tool you hold.
+- Kill Yourself won't run in the garage or in Ironcar.
+
+## Uninstall
+
+Delete `winmm.dll`, `plugins\ThatPacificDriveMod.asi` and the `plugins\ThatPacificDriveMod` folder from `PenDriverPro\Binaries\Win64`. Keep `winmm.dll` if another mod uses it.
+
+## Building
+
+You need Visual Studio 2022 or newer with the C++ desktop workload and its CMake tools. vcpkg comes with Visual Studio.
+
+The mod builds on xtkit. Clone it into `external\xtkit`, or set `XTKIT_DIR` to a checkout you already have.
+
+```
+git clone https://github.com/XeTrinityz/xtkit.git external/xtkit
+powershell -NoProfile -ExecutionPolicy Bypass -File dev/build.ps1 -Preset release
+python dev/pack.py
+```
+
+The zip is written to `dist`. `pack.py` needs `pefile` (`pip install pefile`).
+
+## Credits
+
+- [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) by ThirteenAG, MIT
+- [Dear ImGui](https://github.com/ocornut/imgui), MIT
+- [MinHook](https://github.com/TsudaKageyu/minhook), BSD 2-Clause
+- [toml++](https://github.com/marzer/tomlplusplus), MIT
+- [JSON for Modern C++](https://github.com/nlohmann/json), MIT
+- [FreeType](https://freetype.org), FreeType License
+- [zlib](https://zlib.net), zlib License
+- [Manrope](https://github.com/sharanda/manrope) and [Space Grotesk](https://github.com/floriankarsten/space-grotesk), SIL Open Font License
+- [Dumper-7](https://github.com/Encryqed/Dumper-7) by Encryqed, which mapped out the game
+- ikeepcalm and the [Pacific Together](https://github.com/ikeepcalm/pacific-together) team, whose research and held item code helped with third person, MIT
+
+Their licence texts ship in `plugins\ThatPacificDriveMod\licenses`.
+
+## License
+
+MIT. See `LICENSE`.
