@@ -125,6 +125,11 @@ def main():
     if bad:
         sys.exit(f"ThatPacificDriveMod.asi needs {', '.join(bad)}, which players may not have. Nothing was packed.")
 
+    stale = [path for path in [ROOT / "CMakeLists.txt", *(ROOT / "src").rglob("*")]
+             if path.is_file() and path.stat().st_mtime > asi.stat().st_mtime]
+    if stale:
+        sys.exit(f"{stale[0].relative_to(ROOT)} is newer than the build. Run dev/build.ps1 -Preset release first.")
+
     number = version()
     xtkit = kit()
     out = ROOT / "dist" / f"ThatPacificDriveMod-{number}.zip"
@@ -133,14 +138,17 @@ def main():
     if not notices:
         sys.exit(f"No licences under {SHARE}. Run dev/build.ps1 -Preset release first.")
 
+    # Fetched before the zip is opened, so a failed download leaves no half-made zip behind.
+    winmm = loader()
+    loader_licence = fetch(LOADER_LICENSE, LOADER_LICENSE_SHA)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr(IN_ZIP + "winmm.dll", loader())
+        archive.writestr(IN_ZIP + "winmm.dll", winmm)
         archive.write(asi, IN_ZIP + "plugins/ThatPacificDriveMod.asi")
         archive.writestr("That Pacific Drive Mod - Install.txt", INSTALL.format(version=number).replace("\n", "\r\n"))
         archive.write(ROOT / "LICENSE", f"{LICENSES}/ThatPacificDriveMod.txt")
         archive.write(xtkit / "LICENSE", f"{LICENSES}/xtkit.txt")
         archive.write(ROOT / "assets" / "licenses" / "PacificTogether.txt", f"{LICENSES}/PacificTogether.txt")
-        archive.writestr(f"{LICENSES}/UltimateASILoader.txt", fetch(LOADER_LICENSE, LOADER_LICENSE_SHA))
+        archive.writestr(f"{LICENSES}/UltimateASILoader.txt", loader_licence)
         for font_licence in sorted((xtkit / "assets" / "fonts").glob("OFL-*.txt")):
             archive.write(font_licence, f"{LICENSES}/{font_licence.name}")
         # Every package vcpkg built is linked in, including what FreeType pulled with it.
