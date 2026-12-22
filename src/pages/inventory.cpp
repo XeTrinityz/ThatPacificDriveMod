@@ -332,7 +332,7 @@ namespace tpdm::pages
             auto* row = catalog::Make<Choice>(id, label, corners ? "Opens the corners, then adds rows." : "Adds rows below the grid.",
                 std::move(options));
             const auto missing = NewMissing();
-            row->block = NeedsGame(missing, &game::HasInventoryManager);
+            Lock(*row, missing, &game::HasInventoryManager);
             auto grown = std::make_shared<Grown>(Grown{most});
             row->tick = [row, grown, names, corners, missing] {
                 if (!HasLayoutFields())
@@ -357,7 +357,7 @@ namespace tpdm::pages
         const auto stacksMissing = NewMissing();
         auto* stacks = Make<Slider>("items.inventory.stacks", "Stack Size", "How many items fit in one stack.", 1.0f, 10.0f,
             1.0f, 1.0f, "x");
-        stacks->block = NeedsGame(stacksMissing);
+        Lock(*stacks, stacksMissing);
         auto stacksHeld = std::make_shared<Stacks>();
         stacks->tick = [stacks, stacksMissing, stacksHeld] { KeepStacks(stacksMissing, *stacksHeld, stacks->Value()); };
         stacks->restore = [stacksHeld] { DropStacks(*stacksHeld); };
@@ -365,7 +365,7 @@ namespace tpdm::pages
         const auto sizeMissing = NewMissing();
         auto* size = Make<Choice>("items.inventory.size", "Item Size", "How much room items take up.",
             std::vector<std::string>{"Normal", "Compact", "Tiny"});
-        size->block = NeedsGame(sizeMissing);
+        Lock(*size, sizeMissing);
         auto sizesHeld = std::make_shared<Sizes>();
         size->tick = [size, sizeMissing, sizesHeld] { KeepSizes(sizeMissing, *sizesHeld, size->Index()); };
         size->restore = [sizesHeld] { DropSizes(*sizesHeld); };

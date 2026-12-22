@@ -292,7 +292,7 @@ namespace tpdm::pages::picker
                         const int count = Amounts[amount->Index()];
                         PostJob([archetype, name, where, count] { Give(archetype, name, where, count); });
                     });
-                row.button->block = NeedsGame(nullptr, &game::HasInventoryManager);
+                Lock(*row.button, nullptr, &game::HasInventoryManager);
                 row.button->value = [] { return std::string("Add"); };
                 row.button->icon = entry.icon;
                 row.button->hidden = [&row] { return !Shows(row); };

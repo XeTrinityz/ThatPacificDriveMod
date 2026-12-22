@@ -330,7 +330,7 @@ namespace tpdm::pages
             std::span<const char* const> fields, std::span<const wchar_t* const> tags)
         {
             auto* row = catalog::Make<Slider>(id, label, help, 100.0f, most, step, 100.0f, "%");
-            row->block = NeedsGame();
+            Lock(*row);
             auto scaled = std::make_shared<tuning::Scaled>();
             row->tick = [row, scaled, fields, tags] {
                 const float factor = row->Value() / 100.0f;
@@ -354,7 +354,7 @@ namespace tpdm::pages
         const auto missing = NewMissing();
         auto* row = catalog::Make<Choice>("player.player.slots", "Quick Slots", "How many slots your hotbar has.",
             std::vector<std::string>{"Normal", "8", "10", "12"});
-        row->block = NeedsGame(missing, &game::HasCharacterManager);
+        Lock(*row, missing, &game::HasCharacterManager);
         auto held = std::make_shared<Slots>();
         row->tick = [row, missing, held] { KeepSlots(missing, *held, SlotCounts[row->Index()]); };
         row->restore = [missing, held] { DropSlots(missing, *held); };
@@ -376,7 +376,7 @@ namespace tpdm::pages
         auto* god = Make<Toggle>("player.player.god", "Invincibility", "Nothing hurts you.");
         const auto godMissing = NewMissing();
         auto godOn = std::make_shared<God>();
-        god->block = NeedsGame(godMissing, &game::HasCharacterManager);
+        Lock(*god, godMissing, &game::HasCharacterManager);
         god->tick = [godMissing, godOn] {
             const auto player = game::Player();
             if (!player)
@@ -410,7 +410,7 @@ namespace tpdm::pages
 
         auto* storm = Make<Toggle>("player.player.storm", "No Storm Damage", "The storm doesn't hurt you on foot.");
         const auto stormMissing = NewMissing();
-        storm->block = NeedsGame(stormMissing);
+        Lock(*storm, stormMissing);
         storm->tick = [storm, stormMissing] {
             const auto player = game::Player();
             if (!player)
@@ -424,7 +424,7 @@ namespace tpdm::pages
         auto* speed = Make<Slider>("player.player.speed", "Movement Speed",
             "How fast you move.", 50.0f, 300.0f, 10.0f, 100.0f, "%");
         const auto speedMissing = NewMissing();
-        speed->block = NeedsGame(speedMissing);
+        Lock(*speed, speedMissing);
         speed->tick = [speed, speedMissing] {
             const auto player = game::Player();
             if (!player)
@@ -441,7 +441,7 @@ namespace tpdm::pages
         auto* jump = Make<Slider>("player.player.jump", "Jump Height",
             "How high you jump.", 50.0f,
             500.0f, 25.0f, 100.0f, "%");
-        jump->block = NeedsGame(jumpMissing);
+        Lock(*jump, jumpMissing);
         // The height grows with the square of the take-off speed.
         jump->tick = [jump, jumpMissing] {
             ScaleMovement(jump, jumpMissing, "JumpZVelocity", std::sqrt(jump->Value() / 100.0f));
@@ -451,7 +451,7 @@ namespace tpdm::pages
             "Fly through walls and the ground.");
         const auto flyMissing = NewMissing();
         auto flyMine = std::make_shared<engine::Weak>();
-        fly->block = NeedsGame(flyMissing, &game::HasController);
+        Lock(*fly, flyMissing, &game::HasController);
         fly->tick = [flyMissing, flyMine] {
             KeepFlying(flyMissing, true);
             KeepGhost(flyMissing, *flyMine, true);
@@ -465,7 +465,7 @@ namespace tpdm::pages
         // full, so when it heals and how fast stay the game's own.
         const auto regenMissing = NewMissing();
         auto* regen = Make<Toggle>("player.player.regen", "Health Regen", "Heals to full when nothing hurts you.");
-        regen->block = NeedsGame(regenMissing, &game::HasResourceDirector);
+        Lock(*regen, regenMissing, &game::HasResourceDirector);
         regen->tick = [regen, regenMissing] {
             if (const auto director = game::ResourceDirector())
                 for (const char* field : {"TUNE_HealthRegenLimit", "TUNE_IntroMapRegenLimit"})
@@ -482,7 +482,7 @@ namespace tpdm::pages
         // The manager keeps the default and the pawn's damage helper keeps its own, so both are held.
         const auto radsMissing = NewMissing();
         auto* rads = Make<Toggle>("player.player.rads", "No Radiation Damage", "Radiation doesn't hurt you.");
-        rads->block = NeedsGame(radsMissing, &game::HasCharacterManager);
+        Lock(*rads, radsMissing, &game::HasCharacterManager);
         rads->tick = [rads, radsMissing] {
             const auto player = game::Player();
             const auto manager = game::CharacterManager();
@@ -500,13 +500,13 @@ namespace tpdm::pages
 
         const auto toolsMissing = NewMissing();
         auto* tools = Make<Toggle>("player.player.tools", "Unbreakable Tools", "Your tools never wear out.");
-        tools->block = NeedsGame(toolsMissing);
+        Lock(*tools, toolsMissing);
         tools->tick = [toolsMissing] { KeepToolFull(toolsMissing); };
 
         // The scan's hold is a timer, and a timer of 0 is cleared instead of firing.
         const auto scanMissing = NewMissing();
         auto* scan = Make<Toggle>("player.player.scan", "Instant Scanning", "Scans finish the moment you start.");
-        scan->block = NeedsGame(scanMissing, &game::HasController);
+        Lock(*scan, scanMissing, &game::HasController);
         scan->tick = [scan, scanMissing] {
             const auto controller = game::Controller();
             if (controller && engine::ClassIs(controller, Controls))
@@ -517,7 +517,7 @@ namespace tpdm::pages
         const auto kickMissing = NewMissing();
         auto* kick = Make<Slider>("player.player.kick", "Kick Strength", "How hard you kick.", 50.0f,
             1000.0f, 50.0f, 100.0f, "%");
-        kick->block = NeedsGame(kickMissing, &game::HasCharacterManager);
+        Lock(*kick, kickMissing, &game::HasCharacterManager);
         auto kicked = std::make_shared<Kick>();
         kick->tick = [kick, kickMissing, kicked] { KeepKick(kickMissing, *kicked, kick->Value() / 100.0f); };
         kick->restore = [kicked] { DropKick(*kicked); };
@@ -556,7 +556,7 @@ namespace tpdm::pages
             "Flies the camera while you stay put.");
         freeCam->saved = false;
         const auto freeMissing = NewMissing();
-        freeCam->block = NeedsGame(freeMissing, &game::HasController);
+        Lock(*freeCam, freeMissing, &game::HasController);
         const auto moveMissing = NewMissing();
         freeCam->tick = [freeMissing, moveMissing] {
             if (!freecam::Start())
@@ -576,7 +576,7 @@ namespace tpdm::pages
             if (!game::Call(target, "Set HUD Hidden", [hidden](game::Params& params) { return params.Set<bool>("Index", hidden); }))
                 *hudMissing = true;
         };
-        hud->block = NeedsGame(hudMissing, &game::HasHud);
+        Lock(*hud, hudMissing, &game::HasHud);
         hud->tick = [hudOn, setHidden] {
             const auto target = game::Hud();
             if (!target || hudOn->Get() == target)
@@ -605,7 +605,7 @@ namespace tpdm::pages
 
         auto* third = Make<Toggle>("player.camera.third", "Third Person", "Puts the camera behind you.");
         const auto thirdMissing = NewMissing();
-        third->block = NeedsGame(thirdMissing);
+        Lock(*third, thirdMissing);
         third->tick = [third, thirdMissing] { thirdperson::Keep(third, thirdMissing, true); };
         third->restore = [third, thirdMissing] { thirdperson::Keep(third, thirdMissing, false); };
 

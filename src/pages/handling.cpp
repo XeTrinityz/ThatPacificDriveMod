@@ -285,7 +285,7 @@ namespace tpdm::pages::handling
         {
             auto* row = catalog::Make<Slider>(id, label, help, least, most, step, 100.0f, "%");
             const auto missing = NewMissing();
-            row->block = NeedsGame(missing, &game::HasCarManager);
+            Lock(*row, missing, &game::HasCarManager);
             auto logged = std::make_shared<bool>(false);
             row->tick = [row, missing, logged, fields = std::move(fields)] {
                 ScaleProfile(row, missing, *logged, fields, row->Value() / 100.0f);
@@ -305,7 +305,7 @@ namespace tpdm::pages::handling
         const auto powerMissing = NewMissing();
         auto* power = Make<Slider>("car.car.power", "Engine Power", "How hard the engine pulls.", 25.0f, 500.0f, 25.0f,
             100.0f, "%");
-        power->block = NeedsGame(powerMissing, &game::HasCarManager);
+        Lock(*power, powerMissing, &game::HasCarManager);
         auto tuned = std::make_shared<engine::Weak>();
         // Past a point more force only spins the wheels, so how much force the tires take before they slip grows with it.
         auto slipLogged = std::make_shared<bool>(false);
@@ -336,7 +336,7 @@ namespace tpdm::pages::handling
         const auto speedMissing = NewMissing();
         auto* speed = Make<Slider>("car.handling.speed", "Top Speed", "How fast the car can go.", 50.0f, 300.0f, 10.0f,
             100.0f, "%");
-        speed->block = NeedsGame(speedMissing, &game::HasCarManager);
+        Lock(*speed, speedMissing, &game::HasCarManager);
         auto stretched = std::make_shared<Stretched>();
         speed->tick = [speed, speedMissing, stretched] { KeepStretch(*stretched, speedMissing, speed->Value() / 100.0f); };
         speed->restore = [stretched] { DropStretch(*stretched); };
@@ -352,7 +352,7 @@ namespace tpdm::pages::handling
         const auto springMissing = NewMissing();
         auto* springs = Make<Slider>("car.handling.suspension", "Suspension", "How stiff the springs are.", 25.0f, 400.0f,
             25.0f, 100.0f, "%");
-        springs->block = NeedsGame(springMissing, &game::HasCar);
+        Lock(*springs, springMissing, &game::HasCar);
         springs->tick = [springs, springMissing] {
             const float factor = springs->Value() / 100.0f;
             for (const auto wheel : Wheels())

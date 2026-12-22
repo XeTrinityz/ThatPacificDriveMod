@@ -260,7 +260,7 @@ namespace tpdm::pages
                 names.emplace_back(action.label);
             auto* row = catalog::Make<Choice>(id, label, help, names);
             const auto missing = NewMissing();
-            row->block = NeedsGame(missing, ready);
+            Lock(*row, missing, ready);
             row->run = [row, missing, target, actions] {
                 const char* function = actions[static_cast<size_t>(row->Index())].function;
                 PostFor(row, [missing, target, function] { Run(missing, target, function); });
@@ -411,12 +411,12 @@ namespace tpdm::pages
         spawn->icon = Icon::Crosshair;
         sight->icon = Icon::Lens;
         auto* stormNow = Make<Readout>("world.zone.storm", "Storm", "How long until the storm comes.", &StormStatus);
-        stormNow->block = NeedsGame(nullptr, &game::HasStormManager);
+        Lock(*stormNow, nullptr, &game::HasStormManager);
         const auto notOnRun = [] { return InGarage() ? std::string("Only on a run") : std::string{}; };
 
         auto* pace = Make<Slider>("world.zone.pace", "Storm Timer Speed", "How fast the storm timer counts.",
             10.0f, 1000.0f, 10.0f, 100.0f, "%");
-        pace->block = NeedsGame(nullptr, &game::HasStormManager);
+        Lock(*pace, nullptr, &game::HasStormManager);
         auto paced = std::make_shared<Paced>();
         pace->tick = [pace, paced] {
             const auto board = tuning::RouteBoard();
@@ -451,7 +451,7 @@ namespace tpdm::pages
         auto* air = Make<Toggle>("world.zone.radiation", "No Ambient Radiation",
             "The map's air gives no radiation.");
         const auto airMissing = NewMissing();
-        air->block = NeedsGame(airMissing, &game::HasHazardManager);
+        Lock(*air, airMissing, &game::HasHazardManager);
         air->tick = [air, airMissing] {
             const auto hazards = game::HazardManager();
             if (!hazards)

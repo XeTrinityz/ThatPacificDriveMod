@@ -137,7 +137,7 @@ namespace tpdm::pages::stations
                         GoToActor(missing, target, name);
                 });
             });
-            made.button->block = NeedsGame(missing);
+            Lock(*made.button, missing);
             made.button->icon = Icon::Garage;
             made.button->value = [station] { return Distance(station->metres); };
             return made;

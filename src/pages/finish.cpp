@@ -341,7 +341,7 @@ namespace tpdm::pages::finish
         Toggle* FinishToggle(const char* id, const char* label, const char* help, bool rust, Icon icon)
         {
             auto* row = catalog::Make<Toggle>(id, label, help);
-            row->block = NeedsGame(NewMissing(), &game::HasCar);
+            Lock(*row, NewMissing(), &game::HasCar);
             auto held = std::make_shared<Held>();
             row->tick = [held, rust] { Apply(*held, rust); };
             row->restore = [held] { Restore(*held); };

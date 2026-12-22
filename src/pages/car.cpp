@@ -501,7 +501,7 @@ namespace tpdm::pages
             &game::HasController, "DbgActEvt_Debug Unflip Car_Execute");
 
         auto* mark = Make<Toggle>("world.markers.car", "Mark Car", "Marks the car when you're away.");
-        mark->block = NeedsGame();
+        Lock(*mark);
         world::AddSource([mark] { return mark->On(); }, [](std::vector<world::Marker>& markers) {
             const auto where = [](ue::UObject* actor) { return actor ? travel::LocationOf(actor) : std::optional<ue::FVector>{}; };
             const auto at = where(game::Car());
@@ -571,7 +571,7 @@ namespace tpdm::pages
         auto* repair = Make<Choice>("car.car.repair", "Repair", "Fixes one part, or all of them.",
             std::vector<std::string>{"All Parts"});
         repair->saved = false;
-        repair->block = NeedsGame(repairMissing, &game::HasCarManager);
+        Lock(*repair, repairMissing, &game::HasCarManager);
         auto targets = std::make_shared<std::vector<ue::FName>>();
         repair->onFocus = [repair, targets] {
             std::vector<std::string> names{"All Parts"};

@@ -81,7 +81,7 @@ namespace tpdm::pages::route
 
         const auto revealsMissing = NewMissing();
         auto* reveals = Make<Toggle>("route.map.reveals", "Unlimited Scanner Charges", "Scanner charges never run out.");
-        reveals->block = NeedsGame(revealsMissing, &game::HasProgressionManager);
+        Lock(*reveals, revealsMissing, &game::HasProgressionManager);
         reveals->tick = [revealsMissing] {
             const auto manager = game::ProgressionManager();
             if (!manager)

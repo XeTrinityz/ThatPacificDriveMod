@@ -520,7 +520,7 @@ namespace tpdm::pages
             "Crafting and research cost nothing.");
         const auto freeMissing = NewMissing();
         auto switched = std::make_shared<Switched>();
-        free->block = NeedsGame(freeMissing);
+        Lock(*free, freeMissing);
         free->tick = [free, freeMissing, switched] {
             if (*freeMissing)
                 return;
@@ -571,7 +571,7 @@ namespace tpdm::pages
             100.0f, 10.0f, ConverterInputs);
         auto* endless = Make<Toggle>("items.stations.endless", "Endless Converters", "Zone converters never run dry.");
         const auto endlessMissing = NewMissing();
-        endless->block = NeedsGame(endlessMissing);
+        Lock(*endless, endlessMissing);
         endless->tick = [endless, endlessMissing] {
             static world::Finder finder{{Converter}};
             finder.Step();

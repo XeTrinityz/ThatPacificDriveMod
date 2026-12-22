@@ -568,7 +568,7 @@ namespace tpdm::pages
             const auto missing = NewMissing();
             auto* row = JobButton(place.id, place.label, place.help,
                 [missing, kind] { PostJob([missing, kind] { GoTo(missing, kind); }); });
-            row->block = NeedsGame(missing);
+            Lock(*row, missing);
             row->hidden = [kind] { return Shared().metres[kind] < 0; };
             row->value = [kind] { return Distance(Shared().metres[kind]); };
             row->icon = place.icon;
@@ -624,7 +624,7 @@ namespace tpdm::pages
             const auto missing = NewMissing();
             auto* row = JobButton(landmark.id, landmark.label, landmark.help,
                 [missing, mark] { PostJob([missing, mark] { GoToLandmark(missing, mark); }); });
-            row->block = NeedsGame(missing);
+            Lock(*row, missing);
             row->hidden = [mark] { return Shared().marks[mark] < 0; };
             row->value = [mark] { return Distance(Shared().marks[mark]); };
             row->icon = landmark.icon;
@@ -736,14 +736,14 @@ namespace tpdm::pages
         const auto backMissing = NewMissing();
         auto* back = JobButton("teleport.travel.back", "Undo Teleport", "Back to where you were before.",
             [backMissing] { PostJob([backMissing] { GoToSpot(backMissing, Spot(Shared().backSpot)); }); });
-        back->block = NeedsGame(backMissing);
+        Lock(*back, backMissing);
         back->hidden = [&scan] { return scan.back < 0; };
         back->value = [&scan] { return Distance(scan.back); };
         back->icon = Icon::TimeShift;
 
         auto* save = JobButton("teleport.saved.save", "Save This Spot", "Keeps where you stand, for good.",
             [] { PostJob(&SaveHere); });
-        save->block = NeedsGame();
+        Lock(*save);
         save->icon = Icon::Save;
 
         // The game takes a pin away as soon as you're near it, so one at your feet wouldn't stay.

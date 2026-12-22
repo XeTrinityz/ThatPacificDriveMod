@@ -697,14 +697,14 @@ namespace tpdm::pages::looks
         const auto paintMissing = NewMissing();
         auto* paint = Make<Choice>("car.looks.paint", "Body Paint", "Paints the chassis and body panels.", Labels(Paints));
         paint->saved = false;
-        paint->block = NeedsGame(paintMissing, &game::HasCarManager);
+        Lock(*paint, paintMissing, &game::HasCarManager);
         paint->run = [paint] { PostJob([index = static_cast<size_t>(paint->Index())] { PaintBody(false, index); }); };
         Reporting(*paint);
 
         auto* decal = Make<Choice>("car.looks.decal", "Body Decal", "A decal on the chassis and body.",
             Labels(Decals));
         decal->saved = false;
-        decal->block = NeedsGame(paintMissing, &game::HasCarManager);
+        Lock(*decal, paintMissing, &game::HasCarManager);
         decal->run = [decal] { PostJob([index = static_cast<size_t>(decal->Index())] { PaintBody(true, index); }); };
         Reporting(*decal);
 

@@ -308,7 +308,7 @@ namespace tpdm::pages::sky
         {
             auto* row = catalog::Make<Toggle>("world.weather." + key, label, help);
             const auto missing = NewMissing();
-            row->block = NeedsGame(missing, &game::HasTimeOfDay);
+            Lock(*row, missing, &game::HasTimeOfDay);
             row->changed = [row, rows] {
                 if (row->On())
                     for (const auto other : *rows)
@@ -346,7 +346,7 @@ namespace tpdm::pages::sky
             const auto manager = game::TimeOfDay();
             return manager ? DescribeWeather(manager) : std::string{};
         });
-        now->block = NeedsGame(nullptr, &game::HasTimeOfDay);
+        Lock(*now, nullptr, &game::HasTimeOfDay);
 
         auto held = std::make_shared<Held>();
         auto rows = std::make_shared<std::vector<Toggle*>>();
@@ -407,14 +407,14 @@ namespace tpdm::pages::sky
             const auto face = manager ? ReadFace(manager) : std::nullopt;
             return face ? face->full : std::string{};
         });
-        now->block = NeedsGame(nullptr, &game::HasTimeOfDay);
+        Lock(*now, nullptr, &game::HasTimeOfDay);
 
         auto* speed = catalog::Make<Choice>("world.time.clock", "Clock Speed", "How fast the time of day moves.",
             std::vector<std::string>{"Stopped", "Half", "Normal", "2x", "5x", "10x", "30x", "60x"}, NormalRate);
         static_assert(Rates.size() == 8);
         const auto speedMissing = NewMissing();
         auto clock = std::make_shared<Clock>();
-        speed->block = NeedsGame(speedMissing, &game::HasTimeOfDay);
+        Lock(*speed, speedMissing, &game::HasTimeOfDay);
         speed->tick = [speed, speedMissing, clock] {
             const auto manager = game::TimeOfDay();
             if (!manager)
@@ -475,7 +475,7 @@ namespace tpdm::pages::sky
             times.push_back(StepName(step));
         auto* set = catalog::Make<Choice>("world.time.set", "Set Time", "Moves the clock to the time shown.", times, Steps / 2);
         const auto setMissing = NewMissing();
-        set->block = NeedsGame(setMissing, &game::HasTimeOfDay);
+        Lock(*set, setMissing, &game::HasTimeOfDay);
         set->run = [set, setMissing] {
             PostJob([setMissing, step = set->Index()] {
                 const auto manager = game::TimeOfDay();

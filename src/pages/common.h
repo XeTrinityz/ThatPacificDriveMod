@@ -185,7 +185,7 @@ namespace tpdm::pages
             }
     }
 
-    // The lock most game rows share.
+    // Every reason Lock gives, as one. For a row with nothing to hold, like a button with a reason of its own after it.
     inline std::function<std::string()> NeedsGame(Missing missing = nullptr, bool (*ready)() = &game::HasPlayer)
     {
         return [missing, ready]() -> std::string {
@@ -197,6 +197,19 @@ namespace tpdm::pages
                 return "Load a save first";
             return {};
         };
+    }
+
+    // Locks a row the way most game rows are. A missing piece of the game or a failed hook turns the feature off. No save
+    // loaded only locks the row, so what's on keeps its hold through a loading screen, like stack sizes, which the game
+    // reads as it loads a save.
+    inline void Lock(Feature& row, Missing missing = nullptr, bool (*ready)() = &game::HasPlayer)
+    {
+        row.block = [missing]() -> std::string {
+            if (missing && *missing)
+                return "Not available in this version";
+            return gamethread::Running() ? std::string{} : std::string(NoHook);
+        };
+        row.wait = [ready]() -> std::string { return game::HasPlayer() && ready() ? std::string{} : std::string("Load a save first"); };
     }
 
     // A section made as the menu lists a tab, for the tabs whose sections come and go.
@@ -230,7 +243,7 @@ namespace tpdm::pages
     {
         const auto missing = NewMissing();
         auto* row = JobButton(id, label, help, [missing, run] { PostJob([missing, run] { run(missing); }); });
-        row->block = NeedsGame(missing, ready);
+        Lock(*row, missing, ready);
         return row;
     }
 
@@ -251,7 +264,7 @@ namespace tpdm::pages
         const auto missing = NewMissing();
         auto* row = JobButton(id, label, help,
             [missing, target, function] { PostJob([missing, target, function] { Run(missing, target, function); }); });
-        row->block = NeedsGame(missing, ready);
+        Lock(*row, missing, ready);
         return row;
     }
 
@@ -311,7 +324,7 @@ namespace tpdm::pages
         std::span<const wchar_t* const> tags)
     {
         auto* row = catalog::Make<Slider>(id, label, help, least, most, step, 100.0f, "%");
-        row->block = NeedsGame();
+        Lock(*row);
         auto scaled = std::make_shared<tuning::Scaled>();
         row->tick = [row, scaled, tags] { tuning::Keep(*scaled, tags, row->Value() / 100.0f); };
         row->restore = [scaled] { tuning::Drop(*scaled); };
@@ -323,7 +336,7 @@ namespace tpdm::pages
         float factor)
     {
         auto* row = catalog::Make<Toggle>(id, label, help);
-        row->block = NeedsGame();
+        Lock(*row);
         auto scaled = std::make_shared<tuning::Scaled>();
         row->tick = [scaled, tags, factor] { tuning::Keep(*scaled, tags, factor); };
         row->restore = [scaled] { tuning::Drop(*scaled); };
@@ -336,7 +349,7 @@ namespace tpdm::pages
     {
         auto* row = catalog::Make<Toggle>(id, label, help);
         const auto missing = NewMissing();
-        row->block = NeedsGame(missing, ready);
+        Lock(*row, missing, ready);
         row->tick = [row, missing, target, className, field, held] {
             const auto object = target();
             if (!object)

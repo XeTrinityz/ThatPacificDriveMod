@@ -361,7 +361,7 @@ namespace tpdm::pages::builds
             });
             auto* row = JobButton(build.id, build.label, build.help,
                 [&build, missing] { PostJob([&build, missing] { FitBuild(build, missing); }); });
-            row->block = NeedsGame(missing, +[] { return game::HasCarManager() && game::HasInventoryManager(); });
+            Lock(*row, missing, +[] { return game::HasCarManager() && game::HasInventoryManager(); });
             row->ask = [replacing]() -> std::string {
                 const int count = *replacing;
                 if (count == 0)
