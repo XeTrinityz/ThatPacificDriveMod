@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <mutex>
 #include <numbers>
 #include <windows.h>
@@ -10,12 +11,16 @@
 #include "core/reflect.h"
 #include "game/game.h"
 #include "tpdm.h"
+#include "xt/ui/markers.h"
 
 namespace tpdm::world
 {
     namespace
     {
         constexpr LONGLONG StepMicroseconds = 4000;
+        // The kit's name for our markers, and their colour.
+        constexpr const char* Kind = "world";
+        constexpr ImU32 Colour = IM_COL32(93, 177, 255, 255);
 
         struct Source
         {
@@ -27,8 +32,8 @@ namespace tpdm::world
         std::vector<Source> sources;
 
         std::mutex lock;
-        Snapshot latest;
-        // The camera manager and where its cached view sits, so Latest can read the view as it is when drawing.
+        View latest;
+        // The camera manager and where its cached view sits, so the view is read as it is when drawing.
         engine::Weak cameraManager;
         struct PovOffsets
         {
@@ -78,15 +83,46 @@ namespace tpdm::world
 
         void Clear()
         {
+            xt::markers::Set(Kind, {});
             std::scoped_lock guard(lock);
-            latest.markers.clear();
             cameraManager = {};
             published = false;
+        }
+
+        // Render thread, for each marker the kit draws. The view is read now rather than taken from the last update,
+        // which lands at a different point in each frame and makes the markers shake as the camera moves. The one game
+        // read on the render thread, and only while markers show.
+        bool OnScreen(const float* position, float& x, float& y)
+        {
+            View view;
+            {
+                std::scoped_lock guard(lock);
+                if (!published)
+                    return false;
+                view = latest;
+                if (const auto manager = cameraManager.Get(); manager && pov.location >= 0)
+                {
+                    view.location = ue::Read<ue::FVector>(manager, static_cast<size_t>(pov.location));
+                    view.rotation = ue::Read<ue::FRotator>(manager, static_cast<size_t>(pov.rotation));
+                    view.fov = ue::Read<float>(manager, static_cast<size_t>(pov.fov));
+                }
+            }
+            const ImVec2 screen = ImGui::GetIO().DisplaySize;
+            if (screen.x < 1 || screen.y < 1)
+                return false;
+            const auto at = Project(view, {position[0], position[1], position[2]}, screen);
+            if (!at || at->x < 0 || at->y < 0 || at->x > screen.x || at->y > screen.y)
+                return false;
+            x = at->x / screen.x;
+            y = at->y / screen.y;
+            return true;
         }
     }
 
     void AddSource(std::function<bool()> wanted, std::function<void(std::vector<Marker>&)> fill)
     {
+        if (sources.empty())
+            xt::markers::SetProjector(&OnScreen);
         sources.push_back({std::move(wanted), std::move(fill)});
     }
 
@@ -125,31 +161,32 @@ namespace tpdm::world
         }
 
         engine::Weak manager;
-        if (const auto view = ReadView(manager))
+        const auto view = ReadView(manager);
+        if (!view)
+            return;
+        // The kit shows one line, so the distance goes after the name.
+        std::vector<xt::markers::Marker> shown;
+        shown.reserve(markers.size());
+        for (auto& marker : markers)
+        {
+            const float distance = Distance(*view, marker.position);
+            xt::markers::Marker made;
+            made.position[0] = marker.position.X;
+            made.position[1] = marker.position.Y;
+            made.position[2] = marker.position.Z;
+            made.colour = Colour;
+            made.label = std::format("{}  {:.0f} m", marker.label, distance);
+            made.distance = distance;
+            made.icon = marker.icon;
+            shown.push_back(std::move(made));
+        }
         {
             std::scoped_lock guard(lock);
-            latest = {*view, std::move(markers)};
+            latest = *view;
             cameraManager = manager;
             published = true;
         }
-    }
-
-    Snapshot Latest()
-    {
-        std::scoped_lock guard(lock);
-        Snapshot snapshot = latest;
-        // Read now rather than taken from the last update, which lands at a different point in each frame and
-        // makes the markers shake as the camera moves. The one game read on the render thread, and only while markers
-        // show.
-        if (snapshot.markers.empty())
-            return snapshot;
-        if (const auto manager = cameraManager.Get(); manager && pov.location >= 0)
-        {
-            snapshot.view.location = ue::Read<ue::FVector>(manager, static_cast<size_t>(pov.location));
-            snapshot.view.rotation = ue::Read<ue::FRotator>(manager, static_cast<size_t>(pov.rotation));
-            snapshot.view.fov = ue::Read<float>(manager, static_cast<size_t>(pov.fov));
-        }
-        return snapshot;
+        xt::markers::Set(Kind, std::move(shown));
     }
 
     std::optional<View> Camera()

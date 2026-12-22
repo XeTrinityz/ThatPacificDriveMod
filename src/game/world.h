@@ -17,8 +17,8 @@ namespace tpdm::ui::icons
 }
 
 // Points in the world drawn on screen. Features add sources at start. While any source is wanted, the game
-// thread reads the camera and asks the sources for their markers, and the render thread projects the latest
-// set through that camera.
+// thread reads the camera and asks the sources for their markers, and hands them to the kit, which draws them where
+// the camera puts them as each frame is drawn.
 namespace tpdm::world
 {
     struct View
@@ -33,25 +33,16 @@ namespace tpdm::world
     {
         ue::FVector position;
         std::string label;
-        // Drawn at the point, or a ring when there's none or the game's icons aren't read.
+        // Drawn at the point, or the kit's own mark when there's none or the game's icons aren't read.
         ui::icons::Icon icon{};
     };
 
-    // Before the first frame. `wanted` is asked on the game thread a few hundred times a second, so it must be
-    // cheap. `fill` adds this source's markers and may call into the game.
+    // Before the first frame. `wanted` is asked on the game thread every frame, so it must be cheap. `fill` adds this
+    // source's markers and may call into the game.
     void AddSource(std::function<bool()> wanted, std::function<void(std::vector<Marker>&)> fill);
 
-    // Game thread, on every ProcessEvent. Does nothing while no source is wanted.
+    // Game thread, every frame. Does nothing while no source is wanted.
     void Update();
-
-    struct Snapshot
-    {
-        View view;
-        std::vector<Marker> markers;
-    };
-
-    // Render thread. Empty markers when nothing is wanted.
-    Snapshot Latest();
 
     // Where the camera is and where it looks. Game thread.
     std::optional<View> Camera();
