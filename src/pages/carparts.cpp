@@ -661,12 +661,6 @@ namespace tpdm::pages::carparts
         shelf->primary = {"Fit", &FitEntry, 1, std::format("Fits a new one in this slot. {}", Gone), "Fits a new one in its slot."};
         shelf->secondary = {"Remove", &RemoveEntry, 1, std::format("Takes the part out. {}", Gone), "Takes the part out."};
         // Never locks. It's asked for the selected entry, which is the one to mark on the car.
-        shelf->lock = [](const browse::Entry& entry) {
-            std::scoped_lock guard(lock);
-            if (const auto found = listed.find(entry.key); found != listed.end())
-                Mark(found->second);
-            return std::string{};
-        };
         shelf->more = &More;
         shelf->art = [](uint64_t key, xt::ui::icons::Image& image) {
             const auto found = Find(key);
