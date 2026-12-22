@@ -8,6 +8,7 @@
 #include "game/freecam.h"
 #include "game/game.h"
 #include "game/world.h"
+#include "pages/common.h"
 #include "tpdm.h"
 
 namespace tpdm::start
@@ -27,6 +28,8 @@ namespace tpdm::start
 
     void Frame()
     {
+        // A job that faulted never got to hand its row back.
+        pages::report::row = nullptr;
         freecam::Frame();
         world::Update();
     }

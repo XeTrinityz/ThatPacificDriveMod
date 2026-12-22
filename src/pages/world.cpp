@@ -262,7 +262,8 @@ namespace tpdm::pages
             const auto missing = NewMissing();
             row->block = NeedsGame(missing, ready);
             row->run = [row, missing, target, actions] {
-                Later(missing, target, actions[static_cast<size_t>(row->Index())].function)();
+                const char* function = actions[static_cast<size_t>(row->Index())].function;
+                gamethread::Post([row, missing, target, function] { RunFor(row, [&] { Run(missing, target, function); }); });
             };
             return row;
         }

@@ -7,6 +7,8 @@
 #include <span>
 #include <string>
 #include <unordered_map>
+#include <vector>
+#include <windows.h>
 
 #include "core/engine.h"
 #include "core/gamethread.h"
@@ -16,6 +18,7 @@
 #include "game/tuning.h"
 #include "tpdm.h"
 #include "ui/icons.h"
+#include "xt/toast.h"
 #include "xt/features/catalog.h"
 #include "xt/features/feature.h"
 
@@ -57,14 +60,6 @@ namespace tpdm::pages
     // The car page's moves, like Enter Car and Bring Car to Crosshair, shown on the teleport page's Car tab.
     void AddCarMoves(catalog::Tab& tab);
 
-    // Game thread. Calls the action and remembers when it doesn't exist.
-    inline void Run(const Missing& missing, Target target, const char* function)
-    {
-        if (const auto object = target())
-            if (!game::Call(object, function))
-                *missing = true;
-    }
-
     // Game thread. Calls a function that hands back one bool, like the game's IsFlying. Empty when the
     // function or its parameter doesn't exist.
     inline std::optional<bool> Ask(ue::UObject* object, const char* function, const char* out)
@@ -72,22 +67,92 @@ namespace tpdm::pages
         return game::Return<bool>(object, function, {}, out);
     }
 
-    // Game thread. Shows the message in the game's own HUD alerts.
-    inline void Alert(const std::wstring& message)
+    // What a job on the game thread has to say goes out as a toast under the row it ran for.
+    namespace report
     {
-        const auto feedback = engine::FindInstance("BP_FeedbackManager_C");
-        // The text's data stays with us for good, so the engine never frees it under the alert.
-        const auto text = feedback ? game::MakeText(message) : std::nullopt;
-        if (text)
-            game::Call(feedback, "DisplayHUDAlert", [&text](game::Params& params) {
-                return params.Set("Message", *text) && params.Set<uint8_t>("Alert_level", 0);
-            });
+        // Game thread. The row whose job is running, and whether the job has said anything yet.
+        inline Feature* row = nullptr;
+        inline bool said = false;
+
+        inline void Say(const std::wstring& message, bool failed)
+        {
+            const int wide = static_cast<int>(message.size());
+            std::string text(static_cast<size_t>(WideCharToMultiByte(CP_UTF8, 0, message.data(), wide, nullptr, 0, nullptr, nullptr)), '\0');
+            WideCharToMultiByte(CP_UTF8, 0, message.data(), wide, text.data(), static_cast<int>(text.size()), nullptr, nullptr);
+            if (row)
+            {
+                said = true;
+                row->Flash(std::move(text), failed);
+            }
+            else if (failed)
+                toast::Warn(std::move(text));
+            else
+                toast::Success(std::move(text));
+        }
     }
 
-    // For a button: posts the action to the game thread.
-    inline std::function<void()> Later(Missing missing, Target target, const char* function)
+    // Game thread. Says why a job couldn't act, like "No room beside the car", as a warning.
+    inline void Alert(const std::wstring& message)
     {
-        return [missing, target, function] { gamethread::Post([=] { Run(missing, target, function); }); };
+        report::Say(message, true);
+    }
+
+    // Game thread. Says what a job did, in place of the plain Done.
+    inline void Tell(const std::wstring& message)
+    {
+        report::Say(message, false);
+    }
+
+    // Game thread. Runs a row's job, then says Done under the row's name unless the job said something itself.
+    template <class Job>
+    void RunFor(Feature* row, Job&& job)
+    {
+        report::row = row;
+        report::said = false;
+        job();
+        if (!report::said)
+            row->Flash({});
+        report::row = nullptr;
+    }
+
+    // What a button runs when its job belongs on the game thread. `self` holds the row once it's made.
+    template <class Job>
+    std::function<void()> OnGameThread(std::shared_ptr<Button*> self, Job job)
+    {
+        return [self, job = std::move(job)] { gamethread::Post([row = *self, job] { RunFor(row, job); }); };
+    }
+
+    // A button whose job runs on the game thread and says how it went.
+    template <class Job>
+    Button* JobButton(std::string id, std::string label, std::string help, Job job)
+    {
+        auto self = std::make_shared<Button*>(nullptr);
+        auto* row = catalog::Make<Button>(std::move(id), std::move(label), std::move(help), OnGameThread(self, std::move(job)));
+        *self = row;
+        return row;
+    }
+
+    // The same for a row the page keeps itself, like one made as a list is read.
+    template <class Job>
+    std::unique_ptr<Button> NewJobButton(std::string id, std::string label, std::string help, Job job)
+    {
+        auto self = std::make_shared<Button*>(nullptr);
+        auto row = std::make_unique<Button>(std::move(id), std::move(label), std::move(help), OnGameThread(self, std::move(job)));
+        *self = row.get();
+        return row;
+    }
+
+    // Game thread. Calls the action and remembers when it doesn't exist. A row's job says so too. A tick only locks its
+    // row.
+    inline void Run(const Missing& missing, Target target, const char* function)
+    {
+        if (const auto object = target())
+            if (!game::Call(object, function))
+            {
+                *missing = true;
+                if (report::row)
+                    Alert(L"Not available in this version");
+            }
     }
 
     // The lock most game rows share.
@@ -134,7 +199,7 @@ namespace tpdm::pages
     inline Button* PostButton(const char* id, const char* label, const char* help, bool (*ready)(), void (*run)(const Missing&))
     {
         const auto missing = NewMissing();
-        auto* row = catalog::Make<Button>(id, label, help, [missing, run] { gamethread::Post([missing, run] { run(missing); }); });
+        auto* row = JobButton(id, label, help, [missing, run] { run(missing); });
         row->block = NeedsGame(missing, ready);
         return row;
     }
@@ -154,7 +219,7 @@ namespace tpdm::pages
         const char* function)
     {
         const auto missing = NewMissing();
-        auto* row = catalog::Make<Button>(id, label, help, Later(missing, target, function));
+        auto* row = JobButton(id, label, help, [missing, target, function] { Run(missing, target, function); });
         row->block = NeedsGame(missing, ready);
         return row;
     }

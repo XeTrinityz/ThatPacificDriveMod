@@ -366,7 +366,7 @@ namespace tpdm::pages
     {
         using namespace catalog;
         using ui::icons::Icon;
-        auto& page = AddPage("Player");
+        auto& page = AddPage("Player", "user");
         page.icon = ui::icons::Icon::Player;
         auto& healthTab = AddTab(page, "Health");
         auto& movementTab = AddTab(page, "Movement");
@@ -475,6 +475,7 @@ namespace tpdm::pages
 
         auto* kill = PostButton("player.player.kill", "Kill Yourself", "You die where you stand.", &game::HasCharacterManager,
             &KillYourself);
+        kill->danger = true;
         kill->confirm = "You die where you stand, and the game takes from you what it does on any death. That stays in "
                         "your save.";
 
@@ -544,9 +545,9 @@ namespace tpdm::pages
         harvest->icon = Icon::Scrap;
         scan->icon = Icon::Lens;
         kick->icon = Icon::Boost;
-        Add(healthTab, "Health", {god, fall, storm, rads, regen, heal, kill});
-        Add(movementTab, "Movement", {speed, jump, kick, fly});
-        Add(toolsTab, "Tools", {tools, power, reach, harvest, scan});
+        Add(healthTab, "Health", {god, fall, storm, rads, regen, heal, kill}).Look("heart", "rose");
+        Add(movementTab, "Movement", {speed, jump, kick, fly}).Look("footsteps", "emerald");
+        Add(toolsTab, "Tools", {tools, power, reach, harvest, scan}).Look("wrench", "amber");
 
         auto& camera = AddTab(page, "Camera");
 
@@ -614,6 +615,6 @@ namespace tpdm::pages
         controls->icon = Icon::Interact;
         marker->icon = Icon::You;
         freeCam->options = {controls, marker};
-        Add(camera, "Camera", {freeCam, hud, third});
+        Add(camera, "Camera", {freeCam, hud, third}).Look("camera", "cyan");
     }
 }
