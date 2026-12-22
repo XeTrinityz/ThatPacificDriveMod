@@ -263,7 +263,7 @@ namespace tpdm::pages
             row->block = NeedsGame(missing, ready);
             row->run = [row, missing, target, actions] {
                 const char* function = actions[static_cast<size_t>(row->Index())].function;
-                gamethread::Post([row, missing, target, function] { RunFor(row, [&] { Run(missing, target, function); }); });
+                PostFor(row, [missing, target, function] { Run(missing, target, function); });
             };
             return row;
         }
@@ -502,9 +502,9 @@ namespace tpdm::pages
             });
         storyNow->block = needsStory;
 
-        auto* finish = Make<Button>("world.story.finish", "Finish Current Task",
+        auto* finish = JobButton("world.story.finish", "Finish Current Task",
             "Marks the current story task done.", [storyMissing] {
-                gamethread::Post([storyMissing] {
+                PostJob([storyMissing] {
                     const auto now = ReadStory(storyMissing);
                     if (!now.task || !now.mission)
                         return;
@@ -516,10 +516,10 @@ namespace tpdm::pages
             });
         finish->block = Also(needsStory, [rows] { return rows->task ? std::string{} : "No open task right now"; });
 
-        auto* next = Make<Button>("world.story.next", "Start Next Mission",
+        auto* next = JobButton("world.story.next", "Start Next Mission",
             "Starts a mission that never began.",
             [storyMissing] {
-                gamethread::Post([storyMissing] {
+                PostJob([storyMissing] {
                     const auto now = ReadStory(storyMissing);
                     if (now.waiting < StuckAfter)
                         return;
@@ -541,10 +541,10 @@ namespace tpdm::pages
             return waited < StuckAfter ? "Give the game a moment to start it" : std::string{};
         });
 
-        auto* wake = Make<Button>("world.story.wake", "Resume Main Story",
+        auto* wake = JobButton("world.story.wake", "Resume Main Story",
             "Gets a stuck main story going again.",
             [storyMissing] {
-                gamethread::Post([storyMissing] {
+                PostJob([storyMissing] {
                     const auto toggle = DormancySwitch();
                     const auto gameInstance = game::GameInstance();
                     if (!ReadStory(storyMissing).asleep || !toggle || !gameInstance)

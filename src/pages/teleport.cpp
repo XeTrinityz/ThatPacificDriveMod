@@ -566,8 +566,8 @@ namespace tpdm::pages
         {
             const auto& place = Places[kind];
             const auto missing = NewMissing();
-            auto* row = catalog::Make<Button>(place.id, place.label, place.help,
-                [missing, kind] { gamethread::Post([missing, kind] { GoTo(missing, kind); }); });
+            auto* row = JobButton(place.id, place.label, place.help,
+                [missing, kind] { PostJob([missing, kind] { GoTo(missing, kind); }); });
             row->block = NeedsGame(missing);
             row->hidden = [kind] { return Shared().metres[kind] < 0; };
             row->value = [kind] { return Distance(Shared().metres[kind]); };
@@ -622,8 +622,8 @@ namespace tpdm::pages
         {
             const auto& landmark = Landmarks[mark];
             const auto missing = NewMissing();
-            auto* row = catalog::Make<Button>(landmark.id, landmark.label, landmark.help,
-                [missing, mark] { gamethread::Post([missing, mark] { GoToLandmark(missing, mark); }); });
+            auto* row = JobButton(landmark.id, landmark.label, landmark.help,
+                [missing, mark] { PostJob([missing, mark] { GoToLandmark(missing, mark); }); });
             row->block = NeedsGame(missing);
             row->hidden = [mark] { return Shared().marks[mark] < 0; };
             row->value = [mark] { return Distance(Shared().marks[mark]); };
@@ -734,15 +734,15 @@ namespace tpdm::pages
 
         // Undoing goes back to where the undo started, so a second press undoes the undo.
         const auto backMissing = NewMissing();
-        auto* back = Make<Button>("teleport.travel.back", "Undo Teleport", "Back to where you were before.",
-            [backMissing] { gamethread::Post([backMissing] { GoToSpot(backMissing, Spot(Shared().backSpot)); }); });
+        auto* back = JobButton("teleport.travel.back", "Undo Teleport", "Back to where you were before.",
+            [backMissing] { PostJob([backMissing] { GoToSpot(backMissing, Spot(Shared().backSpot)); }); });
         back->block = NeedsGame(backMissing);
         back->hidden = [&scan] { return scan.back < 0; };
         back->value = [&scan] { return Distance(scan.back); };
         back->icon = Icon::TimeShift;
 
-        auto* save = Make<Button>("teleport.saved.save", "Save This Spot", "Keeps where you stand, for good.",
-            [] { gamethread::Post(&SaveHere); });
+        auto* save = JobButton("teleport.saved.save", "Save This Spot", "Keeps where you stand, for good.",
+            [] { PostJob(&SaveHere); });
         save->block = NeedsGame();
         save->icon = Icon::Save;
 

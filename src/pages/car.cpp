@@ -418,9 +418,9 @@ namespace tpdm::pages
         {
             const auto& upgrade = Upgrades[index];
             carrying[index] = -1;
-            auto* row = catalog::Make<Button>(std::string("car.upgrades.") + upgrade.key + "_remove", "Remove",
+            auto* row = JobButton(std::string("car.upgrades.") + upgrade.key + "_remove", "Remove",
                 IsRack(index) ? "Takes it off, with the part it holds." : "Puts the stock one back.",
-                [missing, index] { gamethread::Post([missing, index] { RemoveUpgrade(missing, index); }); });
+                [missing, index] { PostJob([missing, index] { RemoveUpgrade(missing, index); }); });
             row->block = [index]() -> std::string {
                 if (fitted[index] <= 0)
                     return "Not fitted";
@@ -442,8 +442,8 @@ namespace tpdm::pages
             const auto& upgrade = Upgrades[index];
             fitted[index] = -1;
             const auto missing = NewMissing();
-            auto* row = catalog::Make<Button>(std::string("car.upgrades.") + upgrade.key, upgrade.label, upgrade.help,
-                [missing, index] { gamethread::Post([missing, index] { FitUpgrade(missing, index); }); });
+            auto* row = JobButton(std::string("car.upgrades.") + upgrade.key, upgrade.label, upgrade.help,
+                [missing, index] { PostJob([missing, index] { FitUpgrade(missing, index); }); });
             // A lower trunk tier swaps out a higher one, which takes its container with it.
             row->block = Also(NeedsGame(missing, &game::HasCarManager), [index]() -> std::string {
                 if (fitted[index] > 0)
@@ -584,10 +584,11 @@ namespace tpdm::pages
             repair->SetOptions(std::move(names));
         };
         repair->run = [repair, repairMissing, targets] {
-            gamethread::Post([repairMissing, targets = *targets, index = static_cast<size_t>(repair->Index())] {
+            PostJob([repairMissing, targets = *targets, index = static_cast<size_t>(repair->Index())] {
                 RepairChosen(repairMissing, targets, index);
             });
         };
+        Reporting(*repair);
 
         auto* ailments = FlagToggle("car.car.ailments", "No Car Status Effects",
             "No new flat tires, leaks or the like.",

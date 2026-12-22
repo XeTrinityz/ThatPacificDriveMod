@@ -453,7 +453,7 @@ namespace tpdm::pages::looks
             }
             game::Call(manager, "ApplyUniqueItemTags");
             log::Info("looks: {} cosmetic(s) added to the Detailing Station, {} owned before", added, owned.size());
-            Alert(added ? std::wstring(L"Cosmetics added to the Detailing Station") : std::wstring(L"You have every cosmetic already"));
+            Tell(added ? L"Cosmetics added to the Detailing Station" : L"You have every cosmetic already");
         }
 
         // Game thread. Works out which cosmetics fit one more slot, a slot a tick, the way the parts tab does.
@@ -587,8 +587,9 @@ namespace tpdm::pages::looks
             auto choice = std::make_unique<Choice>(std::move(id), label, help, Labels(palettes));
             choice->saved = false;
             choice->run = [row = choice.get(), apply = std::move(apply)] {
-                gamethread::Post([apply, index = static_cast<size_t>(row->Index())] { apply(index); });
+                PostJob([apply, index = static_cast<size_t>(row->Index())] { apply(index); });
             };
+            Reporting(*choice);
             return choice;
         }
 
@@ -618,11 +619,12 @@ namespace tpdm::pages::looks
             made.fit->run = [cosmetic, fit = made.fit.get(), tag] {
                 const auto index = static_cast<size_t>(fit->Index());
                 if (index < cosmetic->fits.size())
-                    gamethread::Post([tag, kind = cosmetic->fits[index].first] { FitCosmetic(tag, kind); });
+                    PostJob([tag, kind = cosmetic->fits[index].first] { FitCosmetic(tag, kind); });
             };
+            Reporting(*made.fit);
             made.fit->block = [cosmetic] { return cosmetic->fits.empty() ? std::string("Working out what fits") : std::string{}; };
-            made.remove = std::make_unique<Button>(IdOf("remove", tag), "Remove", "Takes it off.",
-                [tag] { gamethread::Post([tag] { FitCosmetic(tag, nullptr); }); });
+            made.remove = NewJobButton(IdOf("remove", tag), "Remove", "Takes it off.",
+                [tag] { PostJob([tag] { FitCosmetic(tag, nullptr); }); });
             made.remove->block = [cosmetic] { return cosmetic->kind ? std::string{} : std::string("Nothing fitted"); };
             made.remove->icon = Icon::Deny;
             return made;
@@ -696,13 +698,15 @@ namespace tpdm::pages::looks
         auto* paint = Make<Choice>("car.looks.paint", "Body Paint", "Paints the chassis and body panels.", Labels(Paints));
         paint->saved = false;
         paint->block = NeedsGame(paintMissing, &game::HasCarManager);
-        paint->run = [paint] { gamethread::Post([index = static_cast<size_t>(paint->Index())] { PaintBody(false, index); }); };
+        paint->run = [paint] { PostJob([index = static_cast<size_t>(paint->Index())] { PaintBody(false, index); }); };
+        Reporting(*paint);
 
         auto* decal = Make<Choice>("car.looks.decal", "Body Decal", "A decal on the chassis and body.",
             Labels(Decals));
         decal->saved = false;
         decal->block = NeedsGame(paintMissing, &game::HasCarManager);
-        decal->run = [decal] { gamethread::Post([index = static_cast<size_t>(decal->Index())] { PaintBody(true, index); }); };
+        decal->run = [decal] { PostJob([index = static_cast<size_t>(decal->Index())] { PaintBody(true, index); }); };
+        Reporting(*decal);
 
         // The game's own reset, back to light blue with the wood panel on the body and bare metal on the rest.
         auto* reset = ActionButton("car.looks.reset", "Stock Colours", "Back to the colours the car came with.",

@@ -65,9 +65,9 @@ namespace tpdm::pages::spots
         const auto key = [id](std::string_view what) { return std::format("teleport.saved.{}{}", what, id); };
         auto& made = rows.emplace_back();
         const auto missing = NewMissing();
-        made.go = std::make_unique<Button>(key("spot"), spot.name, "Takes you, or your car, back here.", [this, id, missing] {
+        made.go = NewJobButton(key("spot"), spot.name, "Takes you, or your car, back here.", [this, id, missing] {
             if (const auto entry = Find(id))
-                gamethread::Post([go = go, missing, spot = entry->spot] { go(missing, spot); });
+                PostJob([go = go, missing, spot = entry->spot] { go(missing, spot); });
         });
         made.go->block = Also(NeedsGame(missing), [this, id]() -> std::string {
             const auto entry = Find(id);
@@ -88,11 +88,11 @@ namespace tpdm::pages::spots
                 return entry ? entry->spot.name : std::string{};
             },
             [this, id](std::string name) { Rename(id, std::move(name)); });
-        made.up = std::make_unique<Button>(key("up"), "Move Up", "Earlier in its map's list.", [this, id] { Move(id, -1); });
+        made.up = NewJobButton(key("up"), "Move Up", "Earlier in its map's list.", [this, id] { Move(id, -1); });
         made.up->block = [this, id] { return Neighbour(id, -1) < 0 ? "Already first" : std::string{}; };
-        made.down = std::make_unique<Button>(key("down"), "Move Down", "Later in its map's list.", [this, id] { Move(id, 1); });
+        made.down = NewJobButton(key("down"), "Move Down", "Later in its map's list.", [this, id] { Move(id, 1); });
         made.down->block = [this, id] { return Neighbour(id, 1) < 0 ? "Already last" : std::string{}; };
-        made.remove = std::make_unique<Button>(key("delete"), "Delete", "Forgets the spot.", [this, id] { Remove(id); });
+        made.remove = NewJobButton(key("delete"), "Delete", "Forgets the spot.", [this, id] { Remove(id); });
         made.remove->confirm = std::format("{} goes from your saved spots for good.", spot.name);
         made.go->options = {made.rename.get(), made.up.get(), made.down.get(), made.remove.get()};
 

@@ -250,7 +250,7 @@ namespace tpdm::pages::picker
             log::Info("add tab: {} of {} {} to {}", added, count, name, PlaceNames[where]);
             const auto place = Places[where];
             if (added == count)
-                Alert(where == Feet ? std::format(L"Dropped {} {} at your feet", added, Wide(name))
+                Tell(where == Feet ? std::format(L"Dropped {} {} at your feet", added, Wide(name))
                                     : std::format(L"Added {} {} to {}", added, Wide(name), place));
             else if (added == 0)
                 Alert(where == Feet ? std::wstring(L"Couldn't drop it here") : std::format(L"No room in {}", place));
@@ -286,11 +286,11 @@ namespace tpdm::pages::picker
                 auto& row = rows.emplace_back();
                 row.lower = Lower(entry.name);
                 row.category = entry.category;
-                row.button = std::make_unique<Button>(std::format("items.add.item_{}", i), entry.name, "Adds it where Add To says.",
+                row.button = NewJobButton(std::format("items.add.item_{}", i), entry.name, "Adds it where Add To says.",
                     [archetype = entry.archetype, name = entry.name] {
                         const int where = to->Index();
                         const int count = Amounts[amount->Index()];
-                        gamethread::Post([archetype, name, where, count] { Give(archetype, name, where, count); });
+                        PostJob([archetype, name, where, count] { Give(archetype, name, where, count); });
                     });
                 row.button->block = NeedsGame(nullptr, &game::HasInventoryManager);
                 row.button->value = [] { return std::string("Add"); };

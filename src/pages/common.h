@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <format>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -73,6 +74,8 @@ namespace tpdm::pages
         // Game thread. The row whose job is running, and whether the job has said anything yet.
         inline Feature* row = nullptr;
         inline bool said = false;
+        // The button being pressed, on the thread that pressed it.
+        inline thread_local Feature* pressed = nullptr;
 
         inline void Say(const std::wstring& message, bool failed)
         {
@@ -115,29 +118,56 @@ namespace tpdm::pages
         report::row = nullptr;
     }
 
-    // What a button runs when its job belongs on the game thread. `self` holds the row once it's made.
+    // Runs a job on the game thread for a row, which then says how it went.
     template <class Job>
-    std::function<void()> OnGameThread(std::shared_ptr<Button*> self, Job job)
+    void PostFor(Feature* row, Job job)
     {
-        return [self, job = std::move(job)] { gamethread::Post([row = *self, job] { RunFor(row, job); }); };
+        gamethread::Post([row, job = std::move(job)]() mutable { RunFor(row, job); });
     }
 
-    // A button whose job runs on the game thread and says how it went.
+    // Runs a job on the game thread, for the row being pressed when there is one.
     template <class Job>
-    Button* JobButton(std::string id, std::string label, std::string help, Job job)
+    void PostJob(Job job)
     {
-        auto self = std::make_shared<Button*>(nullptr);
-        auto* row = catalog::Make<Button>(std::move(id), std::move(label), std::move(help), OnGameThread(self, std::move(job)));
+        if (auto* row = report::pressed)
+            PostFor(row, std::move(job));
+        else
+            gamethread::Post(std::move(job));
+    }
+
+    // Wraps what a button runs, so the jobs it posts know their row. `self` holds the row once it's made.
+    inline std::function<void()> Pressing(std::shared_ptr<Feature*> self, std::function<void()> press)
+    {
+        return [self, press = std::move(press)] {
+            struct Scope
+            {
+                ~Scope() { report::pressed = nullptr; }
+            } scope;
+            report::pressed = *self;
+            press();
+        };
+    }
+
+    // For a Choice that runs: the jobs its run posts know their row. Call it once `run` is set.
+    inline void Reporting(Choice& row)
+    {
+        row.run = Pressing(std::make_shared<Feature*>(&row), std::move(row.run));
+    }
+
+    // A button whose jobs say how they went.
+    inline Button* JobButton(std::string id, std::string label, std::string help, std::function<void()> press)
+    {
+        auto self = std::make_shared<Feature*>(nullptr);
+        auto* row = catalog::Make<Button>(std::move(id), std::move(label), std::move(help), Pressing(self, std::move(press)));
         *self = row;
         return row;
     }
 
     // The same for a row the page keeps itself, like one made as a list is read.
-    template <class Job>
-    std::unique_ptr<Button> NewJobButton(std::string id, std::string label, std::string help, Job job)
+    inline std::unique_ptr<Button> NewJobButton(std::string id, std::string label, std::string help, std::function<void()> press)
     {
-        auto self = std::make_shared<Button*>(nullptr);
-        auto row = std::make_unique<Button>(std::move(id), std::move(label), std::move(help), OnGameThread(self, std::move(job)));
+        auto self = std::make_shared<Feature*>(nullptr);
+        auto row = std::make_unique<Button>(std::move(id), std::move(label), std::move(help), Pressing(self, std::move(press)));
         *self = row.get();
         return row;
     }
@@ -199,7 +229,7 @@ namespace tpdm::pages
     inline Button* PostButton(const char* id, const char* label, const char* help, bool (*ready)(), void (*run)(const Missing&))
     {
         const auto missing = NewMissing();
-        auto* row = JobButton(id, label, help, [missing, run] { run(missing); });
+        auto* row = JobButton(id, label, help, [missing, run] { PostJob([missing, run] { run(missing); }); });
         row->block = NeedsGame(missing, ready);
         return row;
     }
@@ -219,7 +249,8 @@ namespace tpdm::pages
         const char* function)
     {
         const auto missing = NewMissing();
-        auto* row = JobButton(id, label, help, [missing, target, function] { Run(missing, target, function); });
+        auto* row = JobButton(id, label, help,
+            [missing, target, function] { PostJob([missing, target, function] { Run(missing, target, function); }); });
         row->block = NeedsGame(missing, ready);
         return row;
     }

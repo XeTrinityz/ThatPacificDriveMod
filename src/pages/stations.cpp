@@ -131,8 +131,8 @@ namespace tpdm::pages::stations
             auto& made = rows[name];
             const auto station = made.station;
             const auto missing = NewMissing();
-            made.button = std::make_unique<Button>("teleport.garage." + Key(name), name, "Takes you to it.", [station, missing] {
-                gamethread::Post([actor = station->actor, name = station->name, missing] {
+            made.button = NewJobButton("teleport.garage." + Key(name), name, "Takes you to it.", [station, missing] {
+                PostJob([actor = station->actor, name = station->name, missing] {
                     if (const auto target = actor.Get())
                         GoToActor(missing, target, name);
                 });

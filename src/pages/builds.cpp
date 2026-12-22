@@ -327,8 +327,8 @@ namespace tpdm::pages::builds
                 *next = now + 1000;
                 *trunk = TrunkStacks();
             });
-            auto* row = catalog::Make<Button>("car.car.default", "Fit Default Build", "The car as a new game starts it.",
-                [missing] { gamethread::Post([missing] { FitDefault(missing); }); });
+            auto* row = JobButton("car.car.default", "Fit Default Build", "The car as a new game starts it.",
+                [missing] { PostJob([missing] { FitDefault(missing); }); });
             row->block = Also(NeedsGame(missing, +[] { return game::HasCarManager() && game::HasInventoryManager(); }),
                 [trunk] { return *trunk > 0 ? std::string("Empty the trunk first") : std::string{}; });
             row->confirm = "Puts the car back the way a new game starts it, with stock parts in every slot and no racks or "
@@ -359,8 +359,8 @@ namespace tpdm::pages::builds
                 const auto changes = Changes(build, missing, container);
                 *replacing = static_cast<int>(std::ranges::count_if(changes, [](const Change& change) { return change.replaces; }));
             });
-            auto* row = catalog::Make<Button>(build.id, build.label, build.help,
-                [&build, missing] { gamethread::Post([&build, missing] { FitBuild(build, missing); }); });
+            auto* row = JobButton(build.id, build.label, build.help,
+                [&build, missing] { PostJob([&build, missing] { FitBuild(build, missing); }); });
             row->block = NeedsGame(missing, +[] { return game::HasCarManager() && game::HasInventoryManager(); });
             row->ask = [replacing]() -> std::string {
                 const int count = *replacing;

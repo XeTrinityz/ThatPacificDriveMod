@@ -477,7 +477,7 @@ namespace tpdm::pages::sky
         const auto setMissing = NewMissing();
         set->block = NeedsGame(setMissing, &game::HasTimeOfDay);
         set->run = [set, setMissing] {
-            gamethread::Post([setMissing, step = set->Index()] {
+            PostJob([setMissing, step = set->Index()] {
                 const auto manager = game::TimeOfDay();
                 const auto raw = manager ? GameTime(manager) : std::nullopt;
                 if (!raw)
@@ -489,6 +489,7 @@ namespace tpdm::pages::sky
                     *setMissing = true;
             });
         };
+        Reporting(*set);
         set->icon = Icon::Timer;
 
         auto* dawn = TimeAction("world.time.dawn", "Dawn", "Jumps the clock to dawn.", "DbgActEvt_Set ToD Dawn_Execute");

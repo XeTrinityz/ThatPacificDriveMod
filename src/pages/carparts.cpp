@@ -449,8 +449,8 @@ namespace tpdm::pages::carparts
                 marked = slot->tag;
                 markedAt = GetTickCount64();
             };
-            made.repair = std::make_unique<Button>(id + "_repair", "Repair", "Back to full health.",
-                [slot] { gamethread::Post([tag = slot->tag, kind = slot->kind] { Heal(tag, kind, -1); }); });
+            made.repair = NewJobButton(id + "_repair", "Repair", "Back to full health.",
+                [slot] { PostJob([tag = slot->tag, kind = slot->kind] { Heal(tag, kind, -1); }); });
             made.repair->block = [slot] { return slot->health >= 0.995f ? std::string("Good as new") : std::string{}; };
             made.health = std::make_unique<TextField>(id + "_health", "Health %", "Type a number from 1 to 100.",
                 [slot] { return std::format("{:.0f}", slot->health * 100); },
@@ -461,30 +461,30 @@ namespace tpdm::pages::carparts
                     const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), percent);
                     // Below 1 would leave a part at no health without the game breaking it.
                     if (!text.empty() && error == std::errc{} && end == text.data() + text.size())
-                        gamethread::Post([tag = slot->tag, kind = slot->kind, fraction = std::clamp(percent, 1.0f, 100.0f) / 100] {
+                        PostJob([tag = slot->tag, kind = slot->kind, fraction = std::clamp(percent, 1.0f, 100.0f) / 100] {
                             Heal(tag, kind, fraction);
                         });
                 });
             made.flat = std::make_unique<Toggle>(id + "_flat", "Flat Tire", "Whether the tire is flat.");
             made.flat->saved = false;
             made.flat->changed = [slot, flat = made.flat.get()] {
-                gamethread::Post([tag = slot->tag, kind = slot->kind, on = flat->On()] {
+                PostJob([tag = slot->tag, kind = slot->kind, on = flat->On()] {
                     InSlot(tag, kind, [tag, on](ue::UObject* manager, ue::UObject*) {
                         game::Call(manager, "SetPartFlat", [tag, on](game::Params& params) { return params.Set("Slot", tag) && params.Set("Flat", on); });
                     });
                 });
             };
-            made.cure = std::make_unique<Button>(id + "_cure", "Cure Status Effects", "Fixes what's wrong with it.",
+            made.cure = NewJobButton(id + "_cure", "Cure Status Effects", "Fixes what's wrong with it.",
                 [slot] {
-                    gamethread::Post([tag = slot->tag, kind = slot->kind] {
+                    PostJob([tag = slot->tag, kind = slot->kind] {
                         InSlot(tag, kind, [](ue::UObject*, ue::UObject* part) {
                             log::Info("parts: cured {} effect(s) on {}", CureEffects(part), inventory::Name(KindOf(part)));
                         });
                     });
                 });
             made.cure->block = [slot] { return slot->curable ? std::string{} : std::string("Nothing to cure"); };
-            made.remove = std::make_unique<Button>(id + "_remove", "Remove Part", "Takes the part out.",
-                [slot] { gamethread::Post([tag = slot->tag, kind = slot->kind] { Fit(tag, kind, nullptr); }); });
+            made.remove = NewJobButton(id + "_remove", "Remove Part", "Takes the part out.",
+                [slot] { PostJob([tag = slot->tag, kind = slot->kind] { Fit(tag, kind, nullptr); }); });
             made.remove->block = [slot] { return slot->critical ? std::string("The car needs this part") : std::string{}; };
             made.remove->ask = [slot] { return std::format("Takes out the {}. {}", slot->part, Gone); };
             return made;
@@ -534,9 +534,9 @@ namespace tpdm::pages::carparts
                     if (!fit)
                     {
                         const auto slot = made.slot;
-                        fit = std::make_unique<Button>(std::format("{}_fit{}", made.row->Id(), made.fits.size()), "Fit " + name,
+                        fit = NewJobButton(std::format("{}_fit{}", made.row->Id(), made.fits.size()), "Fit " + name,
                             "Fits a new one in this slot.",
-                            [slot, kind] { gamethread::Post([tag = slot->tag, was = slot->kind, kind] { Fit(tag, was, kind); }); });
+                            [slot, kind] { PostJob([tag = slot->tag, was = slot->kind, kind] { Fit(tag, was, kind); }); });
                         fit->ask = [slot] { return slot->kind ? std::format("Swaps out the {}. {}", slot->part, Gone) : std::string{}; };
                         fit->icon = icon;
                     }

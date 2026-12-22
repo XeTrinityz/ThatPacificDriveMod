@@ -321,7 +321,7 @@ namespace tpdm::pages::stash
             auto message = L"Cleared " + std::to_wstring(removed) + L" items from your garage lockers";
             if (kept)
                 message += L". Kept " + std::to_wstring(kept) + L" story items";
-            Alert(message);
+            Tell(message);
         }
 
         // Game thread. The currency, found once, since a lookup walks every object.
@@ -487,7 +487,7 @@ namespace tpdm::pages::stash
 
         void Post(const std::shared_ptr<Target>& target, std::function<int32_t(int32_t, int32_t)> wanted)
         {
-            gamethread::Post([copy = *target, wanted = std::move(wanted)] { Change(copy, wanted); });
+            PostJob([copy = *target, wanted = std::move(wanted)] { Change(copy, wanted); });
         }
 
         // Render thread.
@@ -510,7 +510,7 @@ namespace tpdm::pages::stash
 
             const auto button = [&id, &target](const char* suffix, const char* label, const char* help,
                                     std::function<int32_t(int32_t, int32_t)> wanted) {
-                return std::make_unique<Button>(id + suffix, label, help, [target, wanted] { Post(target, wanted); });
+                return NewJobButton(id + suffix, label, help, [target, wanted] { Post(target, wanted); });
             };
             const auto full = [target] { return target->count >= target->capacity ? std::string("The stack is full") : std::string{}; };
             const auto kept = [target]() -> std::string {
@@ -526,8 +526,8 @@ namespace tpdm::pages::stash
             rows.take->block = Also(kept, [target] { return target->count <= 1 ? std::string("Only one left") : std::string{}; });
             rows.remove = button("_remove", "Remove Stack", "Deletes the whole stack.", [](int32_t, int32_t) { return 0; });
             rows.remove->block = kept;
-            rows.repair = std::make_unique<Button>(id + "_repair", "Repair", "Durability and health back to full.", [target] {
-                gamethread::Post([copy = *target] {
+            rows.repair = NewJobButton(id + "_repair", "Repair", "Durability and health back to full.", [target] {
+                PostJob([copy = *target] {
                     SetStates(copy, {{inventory::Gauge::Durability, 1.0f}, {inventory::Gauge::Health, 1.0f}});
                 });
             });
@@ -542,7 +542,7 @@ namespace tpdm::pages::stash
                     [target, i] { return std::format("{:.0f}", target->state.*GaugeFields[i] * 100); },
                     [target, i](std::string text) {
                         if (const auto percent = Percent(text))
-                            gamethread::Post([copy = *target, i, percent] {
+                            PostJob([copy = *target, i, percent] {
                                 SetStates(copy, {{static_cast<inventory::Gauge>(i), *percent / 100}});
                             });
                     });
@@ -562,14 +562,14 @@ namespace tpdm::pages::stash
             const auto id = std::format("items.stash.{}", box.key);
             rows.count = std::make_unique<Readout>(id, box.name, box.in, std::function<std::string()>{});
             const auto container = rows.container;
-            rows.sort = std::make_unique<Button>(id + "_sort", "Sort", "Sorts it the way the game does.", [container] {
-                gamethread::Post([weak = *container] {
+            rows.sort = NewJobButton(id + "_sort", "Sort", "Sorts it the way the game does.", [container] {
+                PostJob([weak = *container] {
                     if (const auto found = weak.Get(); found && game::Call(found, "Sort"))
                         nextRead = 0;
                 });
             });
-            rows.empty = std::make_unique<Button>(id + "_empty", "Empty", "Deletes all but story items.", [container] {
-                gamethread::Post([weak = *container] {
+            rows.empty = NewJobButton(id + "_empty", "Empty", "Deletes all but story items.", [container] {
+                PostJob([weak = *container] {
                     const auto emptied = weak.Get() ? inventory::Empty(weak.Get()) : std::nullopt;
                     if (!emptied)
                         return;
@@ -577,7 +577,7 @@ namespace tpdm::pages::stash
                     auto message = L"Removed " + std::to_wstring(emptied->removed) + L" items";
                     if (emptied->kept)
                         message += L". Kept " + std::to_wstring(emptied->kept) + L" you need";
-                    Alert(message);
+                    Tell(message);
                 });
             });
             rows.empty->confirm = "Deletes everything here but story items and what you hold. It can't be undone and stays "
@@ -697,11 +697,11 @@ namespace tpdm::pages::stash
                     double wanted = 0;
                     const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), wanted);
                     if (error == std::errc{} && end == text.data() + text.size())
-                        gamethread::Post([i, wanted] { ChangeCurrency(i, wanted, false); });
+                        PostJob([i, wanted] { ChangeCurrency(i, wanted, false); });
                 });
             // The first keeps the id of the kit that gave 100 of each energy.
-            rows.add = std::make_unique<Button>(i == 0 ? std::string("items.kits.energy") : id + "_add", "Add 100",
-                "100 more of it.", [i] { gamethread::Post([i] { ChangeCurrency(i, 100, true); }); });
+            rows.add = NewJobButton(i == 0 ? std::string("items.kits.energy") : id + "_add", "Add 100",
+                "100 more of it.", [i] { PostJob([i] { ChangeCurrency(i, 100, true); }); });
             rows.row->options = {rows.set.get(), rows.add.get()};
         }
         auto* find = catalog::Make<TextField>("items.stash.search", "Search", "Finds items by name, in every place.",

@@ -460,7 +460,7 @@ namespace tpdm::pages
             auto message = L"Put " + std::to_wstring(added) + L" items in your garage locker";
             if (left)
                 message += L". " + std::to_wstring(left) + L" didn't fit";
-            Alert(message);
+            Tell(message);
         }
 
         Toggle* Crafting(const char* id, const char* label, const char* help, const char* field)

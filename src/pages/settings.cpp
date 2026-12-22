@@ -214,9 +214,9 @@ namespace tpdm::pages
             return;
         auto& logs = AddTab(page, "Logs");
 
-        auto* world = Make<Button>("settings.debug.world", "Log Current World",
+        auto* world = JobButton("settings.debug.world", "Log Current World",
             "Writes the world to the log.", [] {
-                gamethread::Post([] {
+                PostJob([] {
                     const auto world = engine::World();
                     log::Info("current world: {}", world ? engine::FullName(world) : "none");
                     log::Info("player {}, car manager {}, character manager {}", static_cast<void*>(game::Player()),
@@ -231,10 +231,10 @@ namespace tpdm::pages
             return {};
         };
         // Names the game screens that are built right now, so a screen can be found to change it.
-        auto* widgets = Make<Button>("settings.debug.widgets", "Log Game Widgets",
+        auto* widgets = JobButton("settings.debug.widgets", "Log Game Widgets",
             "Writes game screens to the log.",
             [] {
-                gamethread::Post([] {
+                PostJob([] {
                     const auto userWidget = engine::FindClass("UserWidget");
                     std::map<std::string, int> counts;
                     for (int32_t i = 0; i < engine::ObjectCount(); ++i)
@@ -253,9 +253,9 @@ namespace tpdm::pages
         widgets->block = world->block;
 
         // Names what the loaded level holds, so things in the world can be found to mark or change them.
-        auto* actors = Make<Button>("settings.debug.actors", "Log Level Actors",
+        auto* actors = JobButton("settings.debug.actors", "Log Level Actors",
             "Writes level actors to the log.", [] {
-                gamethread::Post([] {
+                PostJob([] {
                     const auto level = engine::FindClass("Level");
                     std::map<std::string, int> counts;
                     for (int32_t i = 0; i < engine::ObjectCount(); ++i)
