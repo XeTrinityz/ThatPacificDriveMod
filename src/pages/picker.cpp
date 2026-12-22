@@ -275,7 +275,7 @@ namespace tpdm::pages::picker
                 const Item& item = entries[entry.key - 1];
                 return Give(item.archetype, item.name, to->Index(), count == browse::Max ? 0 : count);
             },
-            10, "", "Goes where Add To says. Max is a full stack.", true};
+            10, "", "Goes where Add To says. Max is a stack.", true};
         shelf->art = [](uint64_t key, xt::ui::icons::Image& image) {
             return ready && key >= 1 && key <= entries.size() && ui::icons::Art(entries[key - 1].icon, image);
         };

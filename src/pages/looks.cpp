@@ -712,7 +712,7 @@ namespace tpdm::pages::looks
         Add(tab, "Finish", {finishRows[0], finishRows[1]}).Look("spray-can", "amber");
         tab.more = &Sections;
 
-        shelf = Make<Browser>("car.cosmetics", "Cosmetics", "Every cosmetic, under each place it fits.");
+        shelf = Make<Browser>("car.cosmetics", "Cosmetics", "Every cosmetic, by where it fits.");
         for (const auto& slot : CosmeticSlots)
             shelf->categories.push_back({slot.label, slot.glyph, "cyan"});
         shelf->states = {"Fitted", "Not Fitted"};
@@ -724,7 +724,7 @@ namespace tpdm::pages::looks
                 const char* why = FitCosmetic(fit->tag, fit->kind);
                 return why ? browse::Outcome(why, true) : browse::Outcome();
             },
-            1, "", "Puts it on the car. What was there is gone."};
+            1, "", "Puts it on. What was there is gone."};
         shelf->secondary = {"Remove",
             [](const browse::Entry& entry, int) -> browse::Outcome {
                 const auto fit = FitFor(entry.key);
