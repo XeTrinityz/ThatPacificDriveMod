@@ -200,8 +200,8 @@ namespace tpdm::pages
     }
 
     // Locks a row the way most game rows are. A missing piece of the game or a failed hook turns the feature off. No save
-    // loaded only locks the row, so what's on keeps its hold through a loading screen, like stack sizes, which the game
-    // reads as it loads a save.
+    // loaded only locks the row, so what's on keeps its hold through a loading screen and in the main menu, like stack
+    // sizes, which count for every item at once.
     inline void Lock(Feature& row, Missing missing = nullptr, bool (*ready)() = &game::HasPlayer)
     {
         row.block = [missing]() -> std::string {
@@ -222,7 +222,7 @@ namespace tpdm::pages
         return section;
     }
 
-    // Gives a row its game icon, for the themes that show one.
+    // Gives a row its game icon.
     template <class T>
     T* WithIcon(T* row, ui::icons::Icon icon)
     {
