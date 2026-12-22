@@ -600,7 +600,7 @@ namespace tpdm::pages::carparts
     {
         using namespace catalog;
         auto& tab = catalog::AddTab(page, "Parts");
-        Add(tab, "Presets", {builds::FitABuild()});
+        Add(tab, "Presets", {builds::FitABuild()}).Look("toolbox", "purple");
         tab.more = &Sections;
         ticker::WhileMenuOpen(&Watch);
         // The part whose row has focus, on the car.

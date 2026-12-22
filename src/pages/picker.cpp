@@ -361,8 +361,8 @@ namespace tpdm::pages::picker
         kit->options = std::move(kits);
         kit->icon = Icon::Tools;
 
-        Add(tab, "Find", {find, category});
-        Add(tab, "Add", {to, amount, kit});
+        Add(tab, "Find", {find, category}).Look("search", "blue");
+        Add(tab, "Add", {to, amount, kit}).Look("plus", "emerald");
         tab.more = &Sections;
         ticker::WhileMenuOpen(&Build);
     }

@@ -394,7 +394,7 @@ namespace tpdm::pages::sky
         custom->options = options;
         presets.push_back(custom);
 
-        catalog::Add(tab, "Weather", now, {});
+        catalog::Add(tab, "Weather", now, {}).Look("cloud", "cyan");
         auto& section = tab.sections.back();
         section.rows.insert(section.rows.end(), presets.begin(), presets.end());
     }
@@ -506,7 +506,7 @@ namespace tpdm::pages::sky
         later->icon = Icon::TimeShift;
         earlier->icon = Icon::TimeShift;
 
-        catalog::Add(tab, "Time", now, {speed, set});
-        catalog::Add(tab, "Jump To", {dawn, noon, sunset, midnight, later, earlier});
+        catalog::Add(tab, "Time", now, {speed, set}).Look("clock", "amber");
+        catalog::Add(tab, "Jump To", {dawn, noon, sunset, midnight, later, earlier}).Look("sun", "purple");
     }
 }

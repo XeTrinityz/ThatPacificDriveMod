@@ -387,8 +387,8 @@ namespace tpdm::pages
         backpack->icon = Icon::Backpack;
         trunk->icon = Icon::Trunk;
         lockers->icon = Icon::Storage;
-        Add(tab, "Item Sizes", {stacks, size});
-        Add(tab, "Container Sizes", {backpack, trunk, lockers, QuickSlots()});
-        Add(tab, "Using Items", {use});
+        Add(tab, "Item Sizes", {stacks, size}).Look("package", "blue");
+        Add(tab, "Container Sizes", {backpack, trunk, lockers, QuickSlots()}).Look("backpack", "emerald");
+        Add(tab, "Using Items", {use}).Look("hourglass", "amber");
     }
 }

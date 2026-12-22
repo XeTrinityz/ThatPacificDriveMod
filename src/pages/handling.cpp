@@ -370,7 +370,7 @@ namespace tpdm::pages::handling
         brakes->icon = Icon::Handbrake;
         roll->icon = Icon::Steep;
         springs->icon = Icon::Wheels;
-        Add(tab, "Engine", {power, speed});
-        Add(tab, "Driving", {grip, steer, brakes, roll, springs});
+        Add(tab, "Engine", {power, speed}).Look("engine", "rose");
+        Add(tab, "Driving", {grip, steer, brakes, roll, springs}).Look("gauge", "cyan");
     }
 }

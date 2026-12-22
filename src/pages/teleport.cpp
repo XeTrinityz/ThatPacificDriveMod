@@ -705,7 +705,7 @@ namespace tpdm::pages
     void AddTeleport()
     {
         using namespace catalog;
-        auto& page = AddPage("Teleport");
+        auto& page = AddPage("Teleport", "map-pin");
         page.icon = Icon::Gateway;
         auto& trips = AddTab(page, "Travel");
         // One tab for every place, since a row hides while its map has none.
@@ -772,20 +772,20 @@ namespace tpdm::pages
         rows[Exit]->options = {exits};
         rows[Gateway]->options = {exits};
 
-        Add(trips, "Go To", {aim, pin, back});
-        Add(trips, "Map Pin", {pinAim, clear});
-        Add(saved, "This Spot", {save});
+        Add(trips, "Go To", {aim, pin, back}).Look("crosshair", "blue");
+        Add(trips, "Map Pin", {pinAim, clear}).Look("map-pin", "rose");
+        Add(saved, "This Spot", {save}).Look("bookmark", "emerald");
         std::array<Button*, Marks> marks;
         for (size_t mark = 0; mark < Marks; ++mark)
             marks[mark] = LandmarkRow(mark);
 
-        Add(nearby, "Anchors and Exits", {rows[Anchor], rows[Exit], rows[Gateway]});
-        Add(nearby, "Loot", {rows[Chest], rows[Box], marks[Tape]});
+        Add(nearby, "Anchors and Exits", {rows[Anchor], rows[Exit], rows[Gateway]}).Look("beacon", "amber");
+        Add(nearby, "Loot", {rows[Chest], rows[Box], marks[Tape]}).Look("crate", "emerald");
         Add(nearby, "Stops and Stations",
             {rows[Stop], rows[Heart], rows[Pacemaker], rows[Trader], rows[Gas], rows[Bench], rows[Transmuter], rows[Dumpster],
-                rows[Vending]});
+                rows[Vending]}).Look("fuel", "cyan");
         Add(nearby, "Buildings",
             {marks[Cabin], marks[House], marks[SwampHouse], marks[Barn], marks[Town], marks[Building], marks[Trailer],
-                marks[Tower], marks[Radio], marks[Power], marks[GasStation], marks[TrainCar]});
+                marks[Tower], marks[Radio], marks[Power], marks[GasStation], marks[TrainCar]}).Look("cabin", "purple");
     }
 }

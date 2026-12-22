@@ -328,7 +328,7 @@ namespace tpdm::pages
     {
         using namespace catalog;
         using ui::icons::Icon;
-        auto& page = AddPage("World");
+        auto& page = AddPage("World", "globe");
         page.icon = ui::icons::Icon::World;
         sky::AddWeatherTab(page);
         sky::AddTimeTab(page);
@@ -470,14 +470,14 @@ namespace tpdm::pages
         reset->icon = Icon::TimeShift;
         bring->icon = Icon::Storm;
         air->icon = Icon::Ailments;
-        Add(run, "Storm", stormNow, {calm, pace, reset, bring});
-        Add(run, "Events", {events, event});
-        Add(run, "Radiation", {air});
+        Add(run, "Storm", stormNow, {calm, pace, reset, bring}).Look("storm", "rose");
+        Add(run, "Events", {events, event}).Look("bolt", "amber");
+        Add(run, "Radiation", {air}).Look("skull", "emerald");
         auto* puffer = PostButton("world.zone.pufferfish", "Send Pufferfish Away", "It drops its loot and leaves.",
             &game::HasPlayer, &SendPufferfishAway);
         puffer->icon = Icon::Exit;
-        Add(run, "Anomalies", {swarm, spawn, puffer});
-        Add(run, "Zone Life", {sight});
+        Add(run, "Anomalies", {swarm, spawn, puffer}).Look("bug", "purple");
+        Add(run, "Zone Life", {sight}).Look("eye", "teal");
 
         const auto storyMissing = NewMissing();
         const auto needsStory = NeedsGame(storyMissing, &game::HasQuestManager);
@@ -571,7 +571,7 @@ namespace tpdm::pages
         finish->icon = Icon::Task;
         next->icon = Icon::Mission;
         wake->icon = Icon::Tape;
-        Add(story, "Main Story", storyNow, {finish, next, wake});
+        Add(story, "Main Story", storyNow, {finish, next, wake}).Look("book", "blue");
 
         auto* fill = PostButton("items.logbook.fill", "Complete Logbook", "Adds every entry, all marked as read.",
             &game::HasProgressionManager, &FillLogbook);
@@ -588,9 +588,9 @@ namespace tpdm::pages
 
         auto unlocks = UnlockRows();
         unlocks.push_back(fill);
-        Add(story, "Unlocks", {});
+        Add(story, "Unlocks", {}).Look("unlock", "emerald");
         story.sections.back().rows = unlocks;
-        Add(story, "Game", {save, tips});
+        Add(story, "Game", {save, tips}).Look("save", "cyan");
 
         auto expeditions = std::make_shared<Expeditions>();
         ticker::WhileMenuOpen([expeditions] {
@@ -622,6 +622,6 @@ namespace tpdm::pages
         unlockExpeditions->icon = Icon::Map;
         harder->icon = Icon::KeyUp;
         easier->icon = Icon::KeyDown;
-        Add(story, "Expeditions", {unlockExpeditions, harder, easier});
+        Add(story, "Expeditions", {unlockExpeditions, harder, easier}).Look("compass", "amber");
     }
 }

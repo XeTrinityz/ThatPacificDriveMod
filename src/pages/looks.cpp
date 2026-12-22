@@ -721,10 +721,10 @@ namespace tpdm::pages::looks
         decal->icon = Icon::Brush;
         reset->icon = Icon::Car;
         station->icon = Icon::SlotBobblehead;
-        Add(tab, "Whole Car", {paint, decal, reset});
+        Add(tab, "Whole Car", {paint, decal, reset}).Look("paint", "purple");
         const auto finishRows = finish::Rows();
-        Add(tab, "Finish", {finishRows[0], finishRows[1]});
-        Add(tab, "Detailing Station", {station});
+        Add(tab, "Finish", {finishRows[0], finishRows[1]}).Look("spray-can", "amber");
+        Add(tab, "Detailing Station", {station}).Look("sparkles", "cyan");
         tab.more = &Sections;
         ticker::WhileMenuOpen(&Watch);
     }

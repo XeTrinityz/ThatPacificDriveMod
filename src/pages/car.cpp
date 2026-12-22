@@ -531,7 +531,7 @@ namespace tpdm::pages
                 WithIcon(Action("car.car.crosshair", "Bring Car to Crosshair", "Moves the car to where you're looking.",
                              "DbgActEvt_Teleport Car To CrossHair_Execute"),
                     Icon::Car),
-            });
+            }).Look("car", "blue");
         Add(tab, "Other",
             {
                 WithIcon(Action("car.car.fuelcan", "Bring Fuel Can", "Moves the fuel can to you.",
@@ -539,14 +539,14 @@ namespace tpdm::pages
                     Icon::FuelCan),
                 unflip,
                 mark,
-            });
+            }).Look("rotate-ccw", "amber");
     }
 
     void AddCar()
     {
         using namespace catalog;
         using ui::icons::Icon;
-        auto& page = AddPage("Car");
+        auto& page = AddPage("Car", "car");
         page.icon = ui::icons::Icon::Car;
         auto& tab = AddTab(page, "Condition");
         carparts::AddTab(page);
@@ -639,10 +639,10 @@ namespace tpdm::pages
         ailments->icon = Icon::Ailments;
         repair->icon = Icon::Repair;
         refill->icon = Icon::FuelCan;
-        Add(tab, "Car", {fuel, battery, armor, ailments});
-        Add(tab, "Repair and Refill", {repair, refill});
-        Add(upgrades, "Racks", {upgrade[0], upgrade[1], upgrade[2], upgrade[3], upgrade[4], upgrade[5], upgrade[6], upgrade[7]});
-        Add(upgrades, "Trunk", {upgrade[8], upgrade[9], upgrade[10]});
-        Add(upgrades, "All", {fitAll, removeAll});
+        Add(tab, "Car", {fuel, battery, armor, ailments}).Look("car", "blue");
+        Add(tab, "Repair and Refill", {repair, refill}).Look("wrench", "emerald");
+        Add(upgrades, "Racks", {upgrade[0], upgrade[1], upgrade[2], upgrade[3], upgrade[4], upgrade[5], upgrade[6], upgrade[7]}).Look("crate", "amber");
+        Add(upgrades, "Trunk", {upgrade[8], upgrade[9], upgrade[10]}).Look("package", "teal");
+        Add(upgrades, "All", {fitAll, removeAll}).Look("check-circle", "purple");
     }
 }

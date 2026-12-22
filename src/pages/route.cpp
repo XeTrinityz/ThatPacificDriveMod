@@ -114,7 +114,7 @@ namespace tpdm::pages::route
         reveals->icon = Icon::Scanner;
         reroll->icon = Icon::TimeShift;
         highway->icon = Icon::Highway;
-        Add(tab, "Leave", {home, abandon, gateway});
-        Add(tab, "Route Map", {reveal, refill, reveals, reroll, highway});
+        Add(tab, "Leave", {home, abandon, gateway}).Look("log-out", "rose");
+        Add(tab, "Route Map", {reveal, refill, reveals, reroll, highway}).Look("map", "blue");
     }
 }

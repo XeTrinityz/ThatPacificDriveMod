@@ -717,7 +717,7 @@ namespace tpdm::pages::stash
         placeRow->preference = true;
         find->icon = ui::icons::Icon::Search;
         placeRow->icon = ui::icons::Icon::Storage;
-        catalog::Add(tab, "Find", {find, placeRow});
+        catalog::Add(tab, "Find", {find, placeRow}).Look("search", "blue");
 
         nothingRow = std::make_unique<Readout>("items.stash.nothing", std::string{}, "Pick another place or search.",
             std::function<std::string()>{});

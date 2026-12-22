@@ -473,7 +473,7 @@ namespace tpdm::pages
     {
         using namespace catalog;
         using ui::icons::Icon;
-        auto& page = AddPage("Items");
+        auto& page = AddPage("Items", "package");
         page.icon = ui::icons::Icon::Items;
         stash::AddTab(page);
 
@@ -557,7 +557,7 @@ namespace tpdm::pages
                 WithIcon(Crafting("items.crafting.upgrades", "Ignore Required Upgrades",
                              "Crafts without the upgrades it needs.", "IgnorePrereqUpgrades"),
                     Icon::Garage),
-            });
+            }).Look("hammer", "amber");
 
         auto* repair = TuningSlider("items.stations.repair", "Repair Station Power", "Heals more each visit, and faster.",
             100.0f, 1000.0f, 50.0f, RepairTags);
@@ -596,8 +596,8 @@ namespace tpdm::pages
         paint->icon = Icon::Brush;
         inputs->icon = Icon::Amount;
         endless->icon = Icon::Energy;
-        Add(tab, "Garage Stations", {repair, charger, shredder, paint});
-        Add(tab, "Zone Converters", {inputs, endless});
+        Add(tab, "Garage Stations", {repair, charger, shredder, paint}).Look("toolbox", "cyan");
+        Add(tab, "Zone Converters", {inputs, endless}).Look("refresh", "purple");
 
         // Everything a kit hands out stays in the save, so each one asks first.
         AddInventory(page);
