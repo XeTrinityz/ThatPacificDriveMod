@@ -94,19 +94,25 @@ namespace tpdm::world
         // read on the render thread, and only while markers show.
         bool OnScreen(const float* position, float& x, float& y)
         {
-            View view;
+            // One read a frame, so every marker in it is placed from the same view.
+            static int readAt = -1;
+            static bool shown = false;
+            static View view;
+            if (const int frame = ImGui::GetFrameCount(); frame != readAt)
             {
+                readAt = frame;
                 std::scoped_lock guard(lock);
-                if (!published)
-                    return false;
+                shown = published;
                 view = latest;
-                if (const auto manager = cameraManager.Get(); manager && pov.location >= 0)
+                if (const auto manager = cameraManager.Get(); shown && manager && pov.location >= 0)
                 {
                     view.location = ue::Read<ue::FVector>(manager, static_cast<size_t>(pov.location));
                     view.rotation = ue::Read<ue::FRotator>(manager, static_cast<size_t>(pov.rotation));
                     view.fov = ue::Read<float>(manager, static_cast<size_t>(pov.fov));
                 }
             }
+            if (!shown)
+                return false;
             const ImVec2 screen = ImGui::GetIO().DisplaySize;
             if (screen.x < 1 || screen.y < 1)
                 return false;
