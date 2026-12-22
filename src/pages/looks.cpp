@@ -521,7 +521,9 @@ namespace tpdm::pages::looks
                     // The slot counts from 1, since the menu takes 0 for no entry.
                     entry.key = static_cast<uint64_t>(slot.index + 1) << 32 | n;
                     entry.name = name;
-                    entry.detail = CosmeticSlots[slot.index].label;
+                    // The category chip names the slot, so the tag is left for what's on the car.
+                    entry.detail = kind == slot.worn ? "Fitted" : "";
+                    entry.tags = CosmeticSlots[slot.index].label;
                     entry.category = static_cast<int>(slot.index);
                     entry.state = kind == slot.worn ? 0 : 1;
                     fits.emplace(entry.key, Fit{tags[slot.index], kind, ItemIcon(kind)});

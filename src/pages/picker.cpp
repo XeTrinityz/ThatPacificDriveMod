@@ -183,11 +183,12 @@ namespace tpdm::pages::picker
                 // From 1, since the menu takes 0 for no entry.
                 entry.key = i + 1;
                 entry.name = item.name;
-                entry.detail = item.section;
                 entry.category = item.category;
                 // A category with one heading of its own name needs no heading.
                 if (item.section != Categories[item.category])
                     entry.group = item.section;
+                else
+                    entry.tags = item.section;
                 list.push_back(std::move(entry));
             }
             // Before the list goes out, since the art is asked for as soon as an entry shows.
