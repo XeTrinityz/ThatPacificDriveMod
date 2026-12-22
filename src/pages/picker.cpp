@@ -56,6 +56,9 @@ namespace tpdm::pages::picker
             int category;
             std::string section;
             ui::icons::Icon icon{};
+            // What tells it from another of the same name, like a size.
+            std::string note{};
+            int rank = 0;
         };
 
         // Filled on the game thread, then only read once `ready` says so.
@@ -173,6 +176,30 @@ namespace tpdm::pages::picker
             if (!pending.empty())
                 return;
             std::ranges::sort(entries, {}, [](const Item& entry) { return std::tie(entry.category, entry.section, entry.name); });
+            // The game gives some items one name in three sizes, like the anchors. The asset's ending says which.
+            for (size_t from = 0; from < entries.size();)
+            {
+                const auto same = [&](const Item& other) {
+                    return std::tie(other.category, other.section, other.name) ==
+                           std::tie(entries[from].category, entries[from].section, entries[from].name);
+                };
+                const size_t end = static_cast<size_t>(std::find_if_not(entries.begin() + static_cast<ptrdiff_t>(from), entries.end(), same) - entries.begin());
+                for (size_t i = from; end - from > 1 && i < end; ++i)
+                {
+                    static constexpr std::pair<std::string_view, const char*> Sizes[] = {{"_S", "Small"}, {"_M", "Medium"}, {"_L", "Large"}};
+                    const std::string asset = engine::Name(entries[i].archetype);
+                    for (int size = 0; size < 3; ++size)
+                        if (asset.ends_with(Sizes[size].first))
+                        {
+                            entries[i].note = Sizes[size].second;
+                            entries[i].rank = size;
+                        }
+                    if (entries[i].note.empty())
+                        log::Info("add tab: {} is listed more than once, as {}", entries[i].name, asset);
+                }
+                std::ranges::stable_sort(entries.begin() + static_cast<ptrdiff_t>(from), entries.begin() + static_cast<ptrdiff_t>(end), {}, &Item::rank);
+                from = end;
+            }
             log::Info("add tab lists {} items", entries.size());
             std::vector<browse::Entry> list;
             list.reserve(entries.size());
@@ -183,6 +210,7 @@ namespace tpdm::pages::picker
                 // From 1, since the menu takes 0 for no entry.
                 entry.key = i + 1;
                 entry.name = item.name;
+                entry.detail = item.note;
                 entry.category = item.category;
                 // A category with one heading of its own name needs no heading.
                 if (item.section != Categories[item.category])
