@@ -51,7 +51,7 @@ The menu has two layouts. Keyboard and mouse gets a window you click around in. 
 | Reset a row | Delete | Y |
 | A row's options | Space | X |
 
-Delete and Space work in the controller layout. In the keyboard and mouse layout you use the mouse for those.
+Both layouts take these keys. While the keyboard and mouse layout has the mouse, Delete and Space stay with the menu and don't reach the game.
 
 The game keeps running while the menu is open, so you can drive with it up. You can change the open key in Settings, and turn off opening with the sticks there too.
 
