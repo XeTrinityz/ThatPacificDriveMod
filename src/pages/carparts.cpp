@@ -533,7 +533,7 @@ namespace tpdm::pages::carparts
             return Heard([&found] { Fit(found->slot.tag, found->slot.kind, nullptr); });
         }
 
-        // Render thread, under `lock`. The selected entry's slot gets its marker on the car.
+        // Render thread, under `lock`. Keeps the marker on an entry's slot while its own rows are open.
         void Mark(const Listed& entry)
         {
             marked = entry.slot.tag;
@@ -671,13 +671,15 @@ namespace tpdm::pages::carparts
         Lock(*shelf, nullptr, &game::HasCarManager);
         ticker::WhileMenuOpen(&Watch);
         // The selected entry's slot, on the car.
-        world::AddSource([] { return GetTickCount64() - markedAt < 250; }, [](std::vector<world::Marker>& markers) {
+        world::AddSource([] { return shelf->SelectedKey() || GetTickCount64() - markedAt < 250; }, [](std::vector<world::Marker>& markers) {
             ue::FName tag;
             std::string name;
             Icon icon{};
             {
                 std::scoped_lock guard(lock);
-                tag = marked;
+                // The list's selected entry, or the one whose rows are open when the list is out of view.
+                const auto found = listed.find(shelf->SelectedKey());
+                tag = found != listed.end() ? found->second.slot.tag : marked;
                 for (const auto& slot : latest)
                     if (KeyOf(slot.tag) == KeyOf(tag))
                     {
