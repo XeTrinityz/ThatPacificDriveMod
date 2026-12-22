@@ -707,6 +707,8 @@ namespace tpdm::pages::looks
         station->confirm = "Puts every cosmetic you don't own yet in the Detailing Station. Ones you have are skipped. This "
                            "stays in your save.";
 
+        paint->icon = Icon::Brush;
+        decal->icon = Icon::SlotSticker;
         reset->icon = Icon::Car;
         station->icon = Icon::SlotBobblehead;
         Add(tab, "Whole Car", {paint, decal, reset}).Look("paint", "purple");

@@ -176,28 +176,41 @@ namespace tpdm::pages::picker
             if (!pending.empty())
                 return;
             std::ranges::sort(entries, {}, [](const Item& entry) { return std::tie(entry.category, entry.section, entry.name); });
-            // The game gives some items one name in three sizes, like the anchors. The asset's ending says which.
+            // The game gives some items one name more than once, like the anchors in three sizes. What their asset
+            // names end with tells them apart.
             for (size_t from = 0; from < entries.size();)
             {
                 const auto same = [&](const Item& other) {
                     return std::tie(other.category, other.section, other.name) ==
                            std::tie(entries[from].category, entries[from].section, entries[from].name);
                 };
-                const size_t end = static_cast<size_t>(std::find_if_not(entries.begin() + static_cast<ptrdiff_t>(from), entries.end(), same) - entries.begin());
-                for (size_t i = from; end - from > 1 && i < end; ++i)
+                const auto first = entries.begin() + static_cast<ptrdiff_t>(from);
+                const size_t end = static_cast<size_t>(std::find_if_not(first, entries.end(), same) - entries.begin());
+                if (end - from > 1)
                 {
-                    static constexpr std::pair<std::string_view, const char*> Sizes[] = {{"_S", "Small"}, {"_M", "Medium"}, {"_L", "Large"}};
-                    const std::string asset = engine::Name(entries[i].archetype);
-                    for (int size = 0; size < 3; ++size)
-                        if (asset.ends_with(Sizes[size].first))
-                        {
-                            entries[i].note = Sizes[size].second;
-                            entries[i].rank = size;
-                        }
-                    if (entries[i].note.empty())
-                        log::Info("add tab: {} is listed more than once, as {}", entries[i].name, asset);
+                    std::vector<std::string> assets;
+                    for (size_t i = from; i < end; ++i)
+                        assets.push_back(engine::Name(entries[i].archetype));
+                    // What they share, back to a whole word.
+                    size_t shared = assets[0].size();
+                    for (const std::string& asset : assets)
+                        shared = std::min(shared, static_cast<size_t>(std::ranges::mismatch(assets[0], asset).in1 - assets[0].begin()));
+                    shared = assets[0].rfind('_', shared ? shared - 1 : 0);
+                    shared = shared == std::string::npos ? 0 : shared + 1;
+                    static constexpr std::pair<std::string_view, const char*> Sizes[] = {{"S", "Small"}, {"M", "Medium"}, {"L", "Large"}};
+                    for (size_t i = from; i < end; ++i)
+                    {
+                        const std::string_view ending = std::string_view(assets[i - from]).substr(shared);
+                        entries[i].note = Spaced(ending);
+                        for (int size = 0; size < 3; ++size)
+                            if (ending == Sizes[size].first)
+                            {
+                                entries[i].note = Sizes[size].second;
+                                entries[i].rank = size;
+                            }
+                    }
+                    std::ranges::stable_sort(first, entries.begin() + static_cast<ptrdiff_t>(end), {}, &Item::rank);
                 }
-                std::ranges::stable_sort(entries.begin() + static_cast<ptrdiff_t>(from), entries.begin() + static_cast<ptrdiff_t>(end), {}, &Item::rank);
                 from = end;
             }
             log::Info("add tab lists {} items", entries.size());
