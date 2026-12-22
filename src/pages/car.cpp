@@ -602,7 +602,7 @@ namespace tpdm::pages
             upgrade.push_back(UpgradeButton(i));
         auto* fitAll = PostButton("car.upgrades.fitall", "Fit All Upgrades", "Every rack, the top trunk and the bench.",
             &game::HasCarManager, &FitAll);
-        fitAll->block = Also(fitAll->block, [] {
+        fitAll->wait = Also(fitAll->wait, [] {
             for (size_t i = 0; i < UpgradeCount; ++i)
                 if (!Lower(i) && fitted[i] == 0)
                     return std::string{};
@@ -613,7 +613,7 @@ namespace tpdm::pages
         fitAll->icon = Icon::Car;
         auto* removeAll = PostButton("car.upgrades.removeall", "Remove All Upgrades", "Takes every upgrade off the car.",
             &game::HasCarManager, &RemoveAll);
-        removeAll->block = Also(removeAll->block, [] {
+        removeAll->wait = Also(removeAll->wait, [] {
             for (size_t i = 0; i < UpgradeCount; ++i)
                 if (fitted[i] > 0)
                     return std::string{};

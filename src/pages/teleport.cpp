@@ -724,12 +724,12 @@ namespace tpdm::pages
 
         auto* aim = GoButton("teleport.travel.crosshair", "Crosshair", "Takes you, or your car, where you look.",
             &GoToAim, Icon::Crosshair);
-        aim->block = NeedsDistance(aim->block, scan.aim, "Nothing under the crosshair");
+        aim->wait = NeedsDistance(aim->wait, scan.aim, "Nothing under the crosshair");
         aim->value = [&scan] { return Distance(scan.aim); };
 
         // Always shown, so it says how to get a pin. The map screen keeps one.
         auto* pin = GoButton("player.player.pin", "Map Pin", "Takes you, or your car, to the pin.", &GoToPin, Icon::Pin);
-        pin->block = Also(pin->block, [] { return game::HasWaypoint() ? std::string{} : "Put a pin on the map first"; });
+        pin->wait = Also(pin->wait, [] { return game::HasWaypoint() ? std::string{} : "Put a pin on the map first"; });
         pin->value = [&scan] { return Distance(scan.pin); };
 
         // Undoing goes back to where the undo started, so a second press undoes the undo.
@@ -749,7 +749,7 @@ namespace tpdm::pages
         // The game takes a pin away as soon as you're near it, so one at your feet wouldn't stay.
         auto* pinAim = GoButton("teleport.mark.pin", "Pin at Crosshair", "Puts your map pin where you look.", &PinAtAim,
             Icon::Pin);
-        pinAim->block = Also(NeedsDistance(pinAim->block, scan.aim, "Nothing under the crosshair"),
+        pinAim->wait = Also(NeedsDistance(pinAim->wait, scan.aim, "Nothing under the crosshair"),
             [&scan] { return scan.aim * 100 < PinReach ? "Aim further than 10 m away" : std::string{}; });
 
         // What the map screen does, without its sound.

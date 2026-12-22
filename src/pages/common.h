@@ -132,7 +132,11 @@ namespace tpdm::pages
         if (auto* row = report::pressed)
             PostFor(row, std::move(job));
         else
-            gamethread::Post(std::move(job));
+            gamethread::Post([job = std::move(job)]() mutable {
+                // A row's job that faulted leaves its row set, and this one isn't that row's.
+                report::row = nullptr;
+                job();
+            });
     }
 
     // Wraps what a button runs, so the jobs it posts know their row. `self` holds the row once it's made.
@@ -185,7 +189,7 @@ namespace tpdm::pages
             }
     }
 
-    // Every reason Lock gives, as one. For a row with nothing to hold, like a button with a reason of its own after it.
+    // Why a game row can't be used right now.
     inline std::function<std::string()> NeedsGame(Missing missing = nullptr, bool (*ready)() = &game::HasPlayer)
     {
         return [missing, ready]() -> std::string {
@@ -199,17 +203,12 @@ namespace tpdm::pages
         };
     }
 
-    // Locks a row the way most game rows are. A missing piece of the game or a failed hook turns the feature off. No save
-    // loaded only locks the row, so what's on keeps its hold through a loading screen and in the main menu, like stack
-    // sizes, which count for every item at once.
+    // Locks a row the way most game rows are. It only locks the row, so what's on keeps its hold through a loading screen
+    // and in the main menu, like stack sizes, which count for every item at once. A tick that finds a piece of the game
+    // missing keeps trying, since some pieces only turn up later.
     inline void Lock(Feature& row, Missing missing = nullptr, bool (*ready)() = &game::HasPlayer)
     {
-        row.block = [missing]() -> std::string {
-            if (missing && *missing)
-                return "Not available in this version";
-            return gamethread::Running() ? std::string{} : std::string(NoHook);
-        };
-        row.wait = [ready]() -> std::string { return game::HasPlayer() && ready() ? std::string{} : std::string("Load a save first"); };
+        row.wait = NeedsGame(missing, ready);
     }
 
     // A section made as the menu lists a tab, for the tabs whose sections come and go.

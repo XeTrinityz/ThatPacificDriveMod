@@ -177,7 +177,7 @@ namespace tpdm::pages
             "Lighter graphics for slow PCs.");
         const auto performanceMissing = NewMissing();
         auto performanceState = std::make_shared<Performance>();
-        performance->block = [performanceMissing]() -> std::string {
+        performance->wait = [performanceMissing]() -> std::string {
             if (*performanceMissing)
                 return "Not available in this version";
             if (!gamethread::Running())

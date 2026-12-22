@@ -443,10 +443,10 @@ namespace tpdm::pages
 
         auto* reset = ActionButton("world.zone.reset", "Reset Storm Timer", "Instability starts over from nothing.",
             &game::StormManager, &game::HasStormManager, "ClearInstability");
-        reset->block = Also(reset->block, notOnRun);
+        reset->wait = Also(reset->wait, notOnRun);
         auto* bring = ActionButton("world.zone.bring", "Start the Storm", "Brings the storm in right now.",
             &game::StormManager, &game::HasStormManager, "SpawnInstabilityStorm");
-        bring->block = Also(bring->block, notOnRun);
+        bring->wait = Also(bring->wait, notOnRun);
 
         auto* air = Make<Toggle>("world.zone.radiation", "No Ambient Radiation",
             "The map's air gives no radiation.");
@@ -607,15 +607,15 @@ namespace tpdm::pages
         auto* unlockExpeditions = ActionButton("world.story.expeditions", "Unlock Expeditions",
             "The runs the game opens after the story.", &game::ChartManager, &game::HasProgressionManager,
             "DbgActEvt_Enable Expeditions_Execute");
-        unlockExpeditions->block = Also(unlockExpeditions->block,
+        unlockExpeditions->wait = Also(unlockExpeditions->wait,
             [expeditions] { return expeditions->enabled ? std::string("Already unlocked") : std::string{}; });
         unlockExpeditions->confirm = "Unlocks expeditions, the runs the game opens after the story. This stays in your save.";
         auto* harder = ActionButton("world.story.harder", "Raise Expedition Difficulty", "The next expedition is a tier harder.",
             &game::ProgressionManager, &game::HasProgressionManager, "DbgActEvt_IncrementExpeditionDifficulty_Execute");
-        harder->block = Also(harder->block, needsExpeditions);
+        harder->wait = Also(harder->wait, needsExpeditions);
         auto* easier = ActionButton("world.story.easier", "Lower Expedition Difficulty", "The next expedition is a tier easier.",
             &game::ProgressionManager, &game::HasProgressionManager, "DbgActEvt_DecrementExpeditionDifficulty_Execute");
-        easier->block = Also(Also(easier->block, needsExpeditions),
+        easier->wait = Also(Also(easier->wait, needsExpeditions),
             [expeditions] { return expeditions->difficulty <= 1 ? std::string("Already the easiest") : std::string{}; });
         for (auto* step : {harder, easier})
             step->value = [expeditions] { return std::format("Tier {}", expeditions->difficulty.load()); };
