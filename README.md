@@ -77,7 +77,6 @@ Send `ThatPacificDriveMod.log` from the run where it went wrong. If the game cra
 
 ## Known limits
 
-- HDR is not handled. The menu is drawn for SDR.
 - The game has no player model, so in third person you show as a plain grey figure that carries the tool you hold.
 - Kill Yourself won't run in the garage or in Ironcar.
 
