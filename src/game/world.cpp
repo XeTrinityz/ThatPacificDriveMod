@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <format>
 #include <mutex>
 #include <numbers>
 #include <windows.h>
@@ -170,7 +169,6 @@ namespace tpdm::world
         const auto view = ReadView(manager);
         if (!view)
             return;
-        // The kit shows one line, so the distance goes after the name.
         std::vector<xt::markers::Marker> shown;
         shown.reserve(markers.size());
         for (auto& marker : markers)
@@ -181,9 +179,9 @@ namespace tpdm::world
             made.position[1] = marker.position.Y;
             made.position[2] = marker.position.Z;
             made.colour = Colour;
-            made.label = std::format("{}  {:.0f} m", marker.label, distance);
+            made.label = marker.label;
             made.distance = distance;
-            made.icon = marker.icon;
+            made.glyph = marker.glyph;
             shown.push_back(std::move(made));
         }
         {

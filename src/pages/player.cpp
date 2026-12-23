@@ -600,7 +600,7 @@ namespace tpdm::pages
                 if (!player)
                     return;
                 if (const auto at = travel::LocationOf(player))
-                    markers.push_back({*at, "You"});
+                    markers.push_back({*at, "You", "user"});
             });
 
         auto* third = Make<Toggle>("player.camera.third", "Third Person", "Puts the camera behind you.");

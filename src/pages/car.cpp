@@ -511,7 +511,7 @@ namespace tpdm::pages
             // Inside or right next to the car the marker would only sit in the way.
             const float x = at->X - you->X, y = at->Y - you->Y, z = at->Z - you->Z;
             if (x * x + y * y + z * z > 600.0f * 600.0f)
-                markers.push_back({*at, "Car", Icon::Car});
+                markers.push_back({*at, "Car", "car"});
         });
 
         go->icon = Icon::Car;

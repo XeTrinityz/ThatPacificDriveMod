@@ -674,7 +674,6 @@ namespace tpdm::pages::carparts
         world::AddSource([] { return shelf->SelectedKey() || GetTickCount64() - markedAt < 250; }, [](std::vector<world::Marker>& markers) {
             ue::FName tag;
             std::string name;
-            Icon icon{};
             {
                 std::scoped_lock guard(lock);
                 // The list's selected entry, or the one whose rows are open when the list is out of view.
@@ -682,15 +681,12 @@ namespace tpdm::pages::carparts
                 tag = found != listed.end() ? found->second.slot.tag : marked;
                 for (const auto& slot : latest)
                     if (KeyOf(slot.tag) == KeyOf(tag))
-                    {
                         name = slot.name;
-                        icon = slot.icon;
-                    }
             }
             const auto manager = game::CarManager();
             const auto actor = manager ? ActorIn(manager, tag) : nullptr;
             if (const auto at = actor ? travel::LocationOf(actor) : std::nullopt)
-                markers.push_back({*at, name, icon});
+                markers.push_back({*at, name, "wrench"});
         });
     }
 }

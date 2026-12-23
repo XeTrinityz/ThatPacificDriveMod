@@ -31,6 +31,7 @@
 #include "xt/features/browser.h"
 #include "xt/features/catalog.h"
 #include "xt/features/ticker.h"
+#include "xt/ui/markers.h"
 
 namespace tpdm::pages
 {
@@ -586,7 +587,7 @@ namespace tpdm::pages
                             // Only looked up once an anchor exists, since the class isn't loaded before that.
                             static const auto removed = reflect::Offset("BP_Spawn_Anchor_Base_01_C", "AnchorRemoved");
                             if (anchors->On() && !(removed && ue::Read<bool>(actor, static_cast<size_t>(*removed))))
-                                markers.push_back({found.at, "Anchor", Icon::Anchor});
+                                markers.push_back({found.at, "Anchor", "beacon"});
                         }
                         else if (exits->On())
                         {
@@ -604,7 +605,7 @@ namespace tpdm::pages
                                     continue;
                             }
                             const bool gateway = found.kind == Gateway;
-                            markers.push_back({found.at, gateway ? "Gateway" : "Exit", gateway ? Icon::Gateway : Icon::Exit});
+                            markers.push_back({found.at, gateway ? "Gateway" : "Exit", gateway ? "zap" : "road"});
                         }
                     }
                 });
@@ -855,5 +856,6 @@ namespace tpdm::pages
         Add(trips, "Map Pin", {pinAim, clear}).Look("map-pin", "rose");
         Add(saved, "This Spot", {save}).Look("bookmark", "emerald");
         Add(trips, "Markers", {exits, anchors}).Look("eye", "amber");
+        xt::markers::AddRows(trips, "world.markers.look").heading = "Marker Look";
     }
 }

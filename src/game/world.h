@@ -11,11 +11,6 @@
 #include "core/ue.h"
 #include "tpdm.h"
 
-namespace tpdm::ui::icons
-{
-    enum class Icon : int;
-}
-
 // Points in the world drawn on screen. Features add sources at start. While any source is wanted, the game
 // thread reads the camera and asks the sources for their markers, and hands them to the kit, which draws them where
 // the camera puts them as each frame is drawn.
@@ -33,8 +28,8 @@ namespace tpdm::world
     {
         ue::FVector position;
         std::string label;
-        // Drawn at the point, or the kit's own mark when there's none or the game's icons aren't read.
-        ui::icons::Icon icon{};
+        // One of the kit's glyph names, for the pin.
+        const char* glyph = "map-pin";
     };
 
     // Before the first frame. `wanted` is asked on the game thread every frame, so it must be cheap. `fill` adds this
