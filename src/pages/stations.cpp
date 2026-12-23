@@ -51,9 +51,11 @@ namespace tpdm::pages::stations
             return open;
         }
 
-        // Game thread, while the menu is open.
-        void Watch()
+        // Game thread, while the list is on screen.
+        void Watch(const xt::Browser* shelf)
         {
+            if (!shelf->Listed())
+                return;
             static world::Finder finder{{StationClass}};
             static uint64_t nextRead = 0;
             const uint64_t now = GetTickCount64();
@@ -95,9 +97,9 @@ namespace tpdm::pages::stations
         }
     }
 
-    void Start()
+    void Start(const xt::Browser* shelf)
     {
-        ticker::WhileMenuOpen(&Watch);
+        ticker::WhileMenuOpen([shelf] { Watch(shelf); });
     }
 
     std::vector<Station> List()

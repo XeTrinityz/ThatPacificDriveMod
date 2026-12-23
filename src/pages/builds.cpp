@@ -338,13 +338,19 @@ namespace tpdm::pages::builds
         }
 
         // Asks first only when fitted parts would go, and says how many.
-        Button* BuildButton(const Build& build)
+        Button* BuildButton(const Build& build, const xt::Browser* shelf)
         {
             const auto missing = NewMissing();
-            // Counted while the menu is open. Below 0 until the car has been looked at.
+            // Counted while the button is on screen. Below 0 until the car has been looked at.
             auto replacing = std::make_shared<std::atomic<int>>(-1);
             auto next = std::make_shared<ULONGLONG>(0);
-            ticker::WhileMenuOpen([&build, missing, replacing, next] {
+            ticker::WhileMenuOpen([&build, shelf, missing, replacing, next] {
+                if (!shelf->Listed())
+                {
+                    *replacing = -1;
+                    *next = 0;
+                    return;
+                }
                 // Each count reads every slot of the car, and parts only change when you fit them.
                 const ULONGLONG now = GetTickCount64();
                 if (now < *next)
@@ -374,11 +380,11 @@ namespace tpdm::pages::builds
         }
     }
 
-    std::vector<Button*> Buttons()
+    std::vector<Button*> Buttons(const xt::Browser* shelf)
     {
         std::vector<Button*> buttons = {DefaultButton()};
         for (const auto& each : Builds)
-            buttons.push_back(BuildButton(each));
+            buttons.push_back(BuildButton(each, shelf));
         return buttons;
     }
 }

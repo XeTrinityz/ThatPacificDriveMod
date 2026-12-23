@@ -4,6 +4,7 @@
 #include <atomic>
 #include <format>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 #include <windows.h>
@@ -96,18 +97,69 @@ namespace tpdm::game
             log::Info("found {} at {}", cached.className, static_cast<void*>(object));
             return object;
         }
+
+        // The game holds over a million objects, and going over them all at once drops frames. So everything missing is
+        // looked for in one walk, some objects a tick. With no player nothing is being played, so it can hurry.
+        constexpr int32_t SearchSlice = 20000;
+        constexpr int32_t LoadingSlice = 200000;
+        constexpr ULONGLONG SearchRest = 1000;
+        int32_t searchAt = 0;
+        ULONGLONG searchAgain = 0;
+        // Which of `refreshed` a class is, or null. Only good for one walk, since a class can be unloaded and its memory
+        // go to another.
+        std::unordered_map<const ue::UObject*, Cached*> kindOf;
+
+        void Search(ULONGLONG now)
+        {
+            if (searchAt == 0)
+            {
+                if (now < searchAgain)
+                    return;
+                kindOf.clear();
+            }
+            const int32_t count = engine::ObjectCount();
+            const int32_t end = std::min(count, searchAt + (player.present ? SearchSlice : LoadingSlice));
+            for (; searchAt < end; ++searchAt)
+            {
+                const auto object = engine::ObjectAt(searchAt);
+                if (!object)
+                    continue;
+                const auto type = reinterpret_cast<const ue::UObject*>(ue::ClassOf(object));
+                const auto [it, added] = kindOf.try_emplace(type, nullptr);
+                if (added)
+                    for (const auto cached : refreshed)
+                        if (engine::NameEquals(ue::NameOf(type), cached->className))
+                            it->second = cached;
+                const auto cached = it->second;
+                if (!cached || cached->present || engine::IsTemplate(object) || !engine::ClassIs(object, cached->className))
+                    continue;
+                cached->weak = engine::MakeWeak(object);
+                cached->present = true;
+                log::Info("found {} at {}", cached->className, static_cast<void*>(object));
+            }
+            if (searchAt < count)
+                return;
+            searchAt = 0;
+            searchAgain = now + SearchRest;
+        }
     }
 
     void Refresh(bool search)
     {
+        bool missing = false;
         for (const auto cached : refreshed)
+            missing |= !Resolve(*cached, false);
+        if (!search || !missing || !engine::Ready())
         {
-            const auto before = cached->lastSearch;
-            Resolve(*cached, search);
-            // A missing class costs a walk over every object, so the rest wait for the next tick.
-            if (cached->lastSearch != before)
-                search = false;
+            searchAt = 0;
+            return;
         }
+        const ULONGLONG now = GetTickCount64();
+        // Keeps Resolve from going over every object for one of these while the walk is at it.
+        for (const auto cached : refreshed)
+            if (!cached->present)
+                cached->lastSearch = now;
+        Search(now);
     }
 
     ue::UObject* StatusEffectManager()

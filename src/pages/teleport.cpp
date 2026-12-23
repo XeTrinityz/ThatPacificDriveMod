@@ -353,8 +353,8 @@ namespace tpdm::pages
             return world ? engine::Name(world) : std::string{};
         }
 
-        // Game thread, while the menu is open.
-        void Look(Scan& scan)
+        // Game thread, while the menu is open. The places are only looked for while the list of them is on screen.
+        void Look(Scan& scan, bool listed)
         {
             const auto player = game::Player();
             const auto you = player ? travel::LocationOf(player) : std::nullopt;
@@ -368,6 +368,15 @@ namespace tpdm::pages
                 scan.pin = scan.aim = scan.back = -1;
                 return;
             }
+            const auto metres = [&you](const std::optional<ue::FVector>& at) { return at ? travel::Along(*at, *you) / 100.0f : -1.0f; };
+            const auto pin = game::Waypoint();
+            scan.pin = metres(pin ? travel::LocationOf(pin) : std::nullopt);
+            const auto aim = Aim(player);
+            scan.aim = metres(aim ? std::optional(aim->hit) : std::nullopt);
+            scan.back = metres(scan.backSpot.world == engine::World() ? std::optional(scan.backSpot.ground) : std::nullopt);
+            if (!listed)
+                return;
+
             // The game holds over a million objects, so a few slices a tick keep a look to about a second.
             for (int slice = 0; slice < 3; ++slice)
             {
@@ -385,13 +394,6 @@ namespace tpdm::pages
             const auto landmarks = NearestLandmarks(scan, *you);
             for (size_t mark = 0; mark < Marks; ++mark)
                 scan.marks[mark] = landmarks[mark].icon ? landmarks[mark].distance / 100.0f : -1.0f;
-
-            const auto metres = [&you](const std::optional<ue::FVector>& at) { return at ? travel::Along(*at, *you) / 100.0f : -1.0f; };
-            const auto pin = game::Waypoint();
-            scan.pin = metres(pin ? travel::LocationOf(pin) : std::nullopt);
-            const auto aim = Aim(player);
-            scan.aim = metres(aim ? std::optional(aim->hit) : std::nullopt);
-            scan.back = metres(scan.backSpot.world == engine::World() ? std::optional(scan.backSpot.ground) : std::nullopt);
         }
 
         // You and where you are, at the start of a teleport.
@@ -692,7 +694,7 @@ namespace tpdm::pages
         }
 
         // The tab of every place this map has, nearest first, since each kind only shows while there is one.
-        void AddNearby(catalog::Page& page)
+        const Browser* AddNearby(catalog::Page& page)
         {
             for (auto& missing : placeMissing)
                 missing = NewMissing();
@@ -716,14 +718,17 @@ namespace tpdm::pages
             places->sort->Pick(2);
             Lock(*places);
 
-            stations::Start();
+            stations::Start(places);
             ticker::WhileMenuOpen([places, next = uint64_t{0}]() mutable {
                 const uint64_t now = GetTickCount64();
-                if (now < next)
+                if (!places->Listed() || now < next)
                     return;
-                next = now + 1000;
-                places->Set(NearbyList());
+                auto list = NearbyList();
+                // Shown as soon as the first look finds something.
+                next = list.empty() ? 0 : now + 1000;
+                places->Set(std::move(list));
             });
+            return places;
         }
 
         // The car faces the way it did when the spot was saved.
@@ -798,14 +803,14 @@ namespace tpdm::pages
         auto& page = AddPage("Teleport", "map-pin");
         page.icon = Icon::Gateway;
         auto& trips = AddTab(page, "Travel");
-        AddNearby(page);
+        const auto* nearby = AddNearby(page);
         auto& saved = AddTab(page, "Saved");
         auto& car = AddTab(page, "Car");
         route::AddTab(page);
         AddCarMoves(car);
 
         auto& scan = Shared();
-        ticker::WhileMenuOpen([&scan] { Look(scan); });
+        ticker::WhileMenuOpen([&scan, nearby] { Look(scan, nearby->Listed()); });
         SavedSpots().Load();
         saved.more = []() -> const std::vector<Section>& { return SavedSpots().Sections(); };
 

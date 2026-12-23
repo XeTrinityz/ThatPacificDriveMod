@@ -541,6 +541,8 @@ namespace tpdm::pages::looks
         void Watch()
         {
             const uint64_t now = GetTickCount64();
+            if (!shelf->Listed() && now - askedAt > 1000)
+                return;
             const auto manager = game::CarManager();
             if (!manager || !game::Player())
                 return;

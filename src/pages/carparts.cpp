@@ -666,7 +666,7 @@ namespace tpdm::pages::carparts
             const auto found = Find(key);
             return found && ui::icons::Art(found->part.icon, image);
         };
-        shelf->extras = builds::Buttons();
+        shelf->extras = builds::Buttons(shelf);
         catalog::AddBrowser(page, "Parts", shelf);
         Lock(*shelf, nullptr, &game::HasCarManager);
         ticker::WhileMenuOpen(&Watch);
