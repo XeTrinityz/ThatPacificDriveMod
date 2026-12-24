@@ -107,16 +107,16 @@ namespace tpdm::pages::stash
         };
         // In the order the Currencies category lists them. The names are the game's own.
         constexpr CurrencyInfo Currencies[] = {
-            {"stable", "Stable Energy", "From the Outer Zone. Research spends it.",
+            {"stable", "Stable Energy", "From the Outer Zone. Research spends it",
                 "CurrencyArchetype /Game/Systems/Spawning/Anchors/CA_AnchorJuice_Stable.CA_AnchorJuice_Stable",
                 "/Game/UI/Images/RunResultScreen/Anchor_Energy/Stable_Anchor_Alpha"},
-            {"unstable", "Unstable Energy", "From the Mid Zone. Research spends it.",
+            {"unstable", "Unstable Energy", "From the Mid Zone. Research spends it",
                 "CurrencyArchetype /Game/Systems/Spawning/Anchors/CA_AnchorJuice_Unstable.CA_AnchorJuice_Unstable",
                 "/Game/UI/Images/RunResultScreen/Anchor_Energy/Unstable_Anchor_Alpha"},
-            {"corrupted", "Corrupted Energy", "From the Deep Zone. Research spends it.",
+            {"corrupted", "Corrupted Energy", "From the Deep Zone. Research spends it",
                 "CurrencyArchetype /Game/Systems/Spawning/Anchors/CA_AnchorJuice_Corrupted.CA_AnchorJuice_Corrupted",
                 "/Game/UI/Images/RunResultScreen/Anchor_Energy/Corrupted_Anchor_Alpha"},
-            {"mechxp", "Mechanic XP", "Earned by diagnosing car quirks.",
+            {"mechxp", "Mechanic XP", "Earned by diagnosing car quirks",
                 "CurrencyArchetype /Game/Gameplay/StatusEffects/Quirks/CA_MechXP.CA_MechXP",
                 "/Game/UI/Icons/00_Item_Icons/Tools/MECHANIC-KIT"},
         };
@@ -243,10 +243,10 @@ namespace tpdm::pages::stash
                 return game::Read<ue::UObject*>(manager, className, name).value_or(nullptr);
             };
             boxes.push_back(Look(Backpack, field("BP_InventoryManager_C", "Inventory_PlayerHand"), "hands", "Hands",
-                "In your hands.", false, held));
+                "In your hands", false, held));
             boxes.push_back(Look(Backpack, get("GetPlayerInventory", "Inventory_Player"), "backpack", "Backpack",
-                "In your backpack.", true, held));
-            boxes.push_back(Look(Trunk, get("GetCarInventories", "Inventory_Trunk"), "trunk", "Trunk", "In the car's trunk.", true, held));
+                "In your backpack", true, held));
+            boxes.push_back(Look(Trunk, get("GetCarInventories", "Inventory_Trunk"), "trunk", "Trunk", "In the car's trunk", true, held));
 
             // Numbered when there's more than one of a kind.
             const auto numbered = [&boxes, held](Place place, const std::vector<ue::UObject*>& containers, const char* key,
@@ -265,13 +265,13 @@ namespace tpdm::pages::stash
                     containers.push_back(locker.container);
                 return containers;
             };
-            numbered(Lockers, lockers(inventory::FirstLocker), "locker", "Locker", "In a garage locker.", true);
-            numbered(Lockers, lockers(inventory::ExpandedLocker), "expanded", "Expanded Locker", "In a garage locker.", true);
+            numbered(Lockers, lockers(inventory::FirstLocker), "locker", "Locker", "In a garage locker", true);
+            numbered(Lockers, lockers(inventory::ExpandedLocker), "expanded", "Expanded Locker", "In a garage locker", true);
             std::vector<ue::UObject*> parts;
             game::Call(manager, "GetPartLockerInventories", {},
                 [&parts](game::Params& params) { parts = params.Array<ue::UObject*>("Inventories"); });
             std::erase(parts, nullptr);
-            numbered(PartsLockers, parts, "parts", "Parts Locker", "In a parts locker.", false);
+            numbered(PartsLockers, parts, "parts", "Parts Locker", "In a parts locker", false);
             return boxes;
         }
 
@@ -391,7 +391,7 @@ namespace tpdm::pages::stash
                     entry.key = KeyOf(number, i);
                     entry.name = stack.target.name;
                     entry.detail = std::move(stack.value);
-                    entry.about = std::format("{} {} there.", box.in, holds);
+                    entry.about = std::format("{} {} there", box.in, holds);
                     entry.category = box.place;
                     // A place with one container of its own name needs no heading.
                     if (box.name != PlaceNames[box.place])
@@ -407,7 +407,7 @@ namespace tpdm::pages::stash
                 entry.key = KeyOf(CurrencyBox, i);
                 entry.name = Currencies[i].name;
                 entry.detail = Amount(read[i]);
-                entry.about = std::format("{} Add and Take move 100 at a time.", Currencies[i].help);
+                entry.about = std::format("{} Add and Take move 100 at a time", Currencies[i].help);
                 entry.category = CurrencyPlace;
                 entry.values[0] = static_cast<float>(read[i] / Hundredths);
                 list.push_back(std::move(entry));
@@ -605,7 +605,7 @@ namespace tpdm::pages::stash
         // Before the first frame. The rows More hands out, each for whichever stack is selected.
         void MakeRows()
         {
-            countRow = std::make_unique<TextField>("items.stash.count", "Count", "How many are in the stack.",
+            countRow = std::make_unique<TextField>("items.stash.count", "Count", "How many are in the stack",
                 [] { return std::to_string(Selected().target.count); },
                 [](std::string text) {
                     int32_t wanted = 0;
@@ -614,7 +614,7 @@ namespace tpdm::pages::stash
                     if (error == std::errc{} && end == text.data() + text.size() && wanted >= 1)
                         PostJob([target = Selected().target, wanted] { Change(target, [wanted](int32_t, int32_t) { return wanted; }); });
                 });
-            repairRow = NewJobButton("items.stash.repair", "Repair", "Durability and health back to full.", [] {
+            repairRow = NewJobButton("items.stash.repair", "Repair", "Durability and health back to full", [] {
                 PostJob([target = Selected().target] {
                     SetStates(target, {{inventory::Gauge::Durability, 1.0f}, {inventory::Gauge::Health, 1.0f}});
                 });
@@ -626,7 +626,7 @@ namespace tpdm::pages::stash
             };
             for (size_t i = 0; i < std::size(gaugeRows); ++i)
                 gaugeRows[i] = std::make_unique<TextField>(std::format("items.stash.{}", GaugeNames[i]), GaugeLabels[i],
-                    "Type a number from 0 to 100.",
+                    "Type a number from 0 to 100",
                     [i] { return std::format("{:.0f}", Selected().target.state.*GaugeFields[i] * 100); },
                     [i](std::string text) {
                         if (const auto percent = Percent(text))
@@ -634,7 +634,7 @@ namespace tpdm::pages::stash
                                 SetStates(target, {{static_cast<inventory::Gauge>(i), *percent / 100}});
                             });
                     });
-            removeRow = NewJobButton("items.stash.remove", "Remove Stack", "Deletes the whole stack.", [] {
+            removeRow = NewJobButton("items.stash.remove", "Remove Stack", "Deletes the whole stack", [] {
                 PostJob([target = Selected().target] { Change(target, [](int32_t, int32_t) { return 0; }); });
             });
             removeRow->block = []() -> std::string {
@@ -649,13 +649,13 @@ namespace tpdm::pages::stash
                                         : std::format("Deletes the {}. It can't be undone and stays in your save.", target.name);
             };
             removeRow->icon = ui::icons::Icon::Deny;
-            sortRow = NewJobButton("items.stash.sort", "Sort", "Sorts it the way the game does.", [] {
+            sortRow = NewJobButton("items.stash.sort", "Sort", "Sorts it the way the game does", [] {
                 PostJob([weak = Selected().target.container] {
                     if (const auto found = weak.Get(); found && game::Call(found, "Sort"))
                         nextRead = 0;
                 });
             });
-            emptyRow = NewJobButton("items.stash.empty", "Empty", "Deletes all but story items.", [] {
+            emptyRow = NewJobButton("items.stash.empty", "Empty", "Deletes all but story items", [] {
                 PostJob([weak = Selected().target.container] {
                     const auto emptied = weak.Get() ? inventory::Empty(weak.Get()) : std::nullopt;
                     if (!emptied)
@@ -669,7 +669,7 @@ namespace tpdm::pages::stash
             });
             emptyRow->confirm = "Deletes everything here but story items and what you hold. It can't be undone and stays "
                                 "in your save.";
-            amountRow = std::make_unique<TextField>("items.stash.amount", "Set Amount", "Type how much you want.",
+            amountRow = std::make_unique<TextField>("items.stash.amount", "Set Amount", "Type how much you want",
                 [] {
                     std::scoped_lock guard(lock);
                     return selectedCurrency < amounts.size() ? Amount(amounts[selectedCurrency]) : std::string{};
@@ -700,19 +700,19 @@ namespace tpdm::pages::stash
 
     void AddTab(catalog::Page& page)
     {
-        emptyAll = PostButton("items.kits.clear", "Empty All Lockers", "Deletes all but story items.", &game::HasInventoryManager,
+        emptyAll = PostButton("items.kits.clear", "Empty All Lockers", "Deletes all but story items", &game::HasInventoryManager,
             &ClearLockers);
         emptyAll->confirm = "Deletes everything in your garage lockers except story items. It can't be undone and stays in "
                             "your save.";
         emptyAll->icon = ui::icons::Icon::Deny;
         MakeRows();
 
-        shelf = catalog::Make<Browser>("items.stash", "Inventory", "What you carry and what you store.");
+        shelf = catalog::Make<Browser>("items.stash", "Inventory", "What you carry and what you store");
         for (size_t i = 0; i < std::size(PlaceNames); ++i)
             shelf->categories.push_back({PlaceNames[i], PlaceGlyphs[i], PlaceTones[i]});
         shelf->columns = {{"Count", "", [](float value) { return std::format("{:.0f}", value); }}};
-        shelf->primary = {"Add", &Add, MostAtOnce, "", "More in the stack. Max fills it.", true};
-        shelf->secondary = {"Take", &Take, 1, "", "Fewer in the stack. One always stays."};
+        shelf->primary = {"Add", &Add, MostAtOnce, "", "More in the stack. Max fills it", true};
+        shelf->secondary = {"Take", &Take, 1, "", "Fewer in the stack. One always stays"};
         // Your hands and the parts lockers are only shown.
         shelf->lock = [](const browse::Entry& entry) {
             if (CurrencyOf(entry.key))

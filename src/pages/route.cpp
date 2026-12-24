@@ -53,34 +53,34 @@ namespace tpdm::pages::route
         auto& tab = catalog::AddTab(page, "Route");
         ticker::WhileMenuOpen(&Watch);
 
-        auto* home = Progress("route.run.home", "Return to Garage", "Ends the run as if you got out.",
+        auto* home = Progress("route.run.home", "Return to Garage", "Ends the run as if you got out",
             "DbgActEvt_Finish Current Run - SUCCESS_Execute");
         home->confirm = "Ends this run as a success and takes you back to the garage, the way a gateway does. This stays in "
                         "your save.";
         home->hidden = &AtHome;
 
-        auto* abandon = Progress("route.run.abandon", "Abandon Run", "Ends the run as a failure.",
+        auto* abandon = Progress("route.run.abandon", "Abandon Run", "Ends the run as a failure",
             "DbgActEvt_Finish Current Run - FAILED_Execute");
         abandon->confirm = "Ends this run as a failure and takes you back to the garage. The game takes what a lost run "
                            "costs. This stays in your save.";
         abandon->hidden = &AtHome;
 
-        auto* gateway = ActionButton("world.zone.exit", "Open a Gateway", "Opens a gateway out of this map.",
+        auto* gateway = ActionButton("world.zone.exit", "Open a Gateway", "Opens a gateway out of this map",
             &game::StormManager, &game::HasStormManager, "DbgActEvt_SpawnRandomExit_Execute");
         gateway->confirm = "Opens a gateway out of this map now. It can't be closed again.";
         gateway->hidden = &AtHome;
 
-        auto* reveal = Progress("world.zone.reveal", "Reveal Entire Map", "Uncovers every part of the map.",
+        auto* reveal = Progress("world.zone.reveal", "Reveal Map", "Uncovers every part of the map",
             "DbgActEvt_Discover Entire Map_Execute");
         reveal->confirm = "Uncovers every part of the map. This stays in your save.";
 
         // The game calls them reveals inside, scanner charges on screen. It counts the ones used against the most you
         // can have, so a count of 0 means all of them back.
-        auto* refill = Progress("route.map.refill", "Refill Scanner Charges", "All your scanner charges back.",
+        auto* refill = Progress("route.map.refill", "Refill Scanner Charges", "All your scanner charges back",
             "RechargeReveals");
 
         const auto revealsMissing = NewMissing();
-        auto* reveals = Make<Toggle>("route.map.reveals", "Unlimited Scanner Charges", "Scanner charges never run out.");
+        auto* reveals = Make<Toggle>("route.map.reveals", "Infinite Scanner Charges", "Scanner charges never run out");
         Lock(*reveals, revealsMissing, &game::HasProgressionManager);
         reveals->tick = [revealsMissing] {
             const auto manager = game::ProgressionManager();
@@ -96,12 +96,12 @@ namespace tpdm::pages::route
                 *revealsMissing = true;
         };
 
-        auto* reroll = Progress("route.map.reroll", "Reroll Routes", "New routes to pick from.",
+        auto* reroll = Progress("route.map.reroll", "Reroll Routes", "New routes to pick from",
             "DbgActEvt_Rebuild Potential Routes_Execute");
         reroll->confirm = "Throws away the routes on offer and builds new ones. This stays in your save.";
 
         // Sets the world state's bAllowHighwayNavigation, which nothing turns off again.
-        auto* highway = Progress("route.map.highway", "Allow Highway Travel", "Routes can take the highways.",
+        auto* highway = Progress("route.map.highway", "Allow Highway Travel", "Routes can take the highways",
             "DbgActEvt_Set Allow Highway Navigation_Execute");
         highway->confirm = "Lets routes take the highways. The game has no way to turn it off again. This stays in your "
                            "save.";

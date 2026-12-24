@@ -174,12 +174,12 @@ namespace tpdm::pages
         auto& general = page.tabs.front();
 
         auto* performance = Make<Toggle>("settings.graphics.performance", "Performance Mode",
-            "Lighter graphics for slow PCs.");
+            "Lighter graphics for slow PCs");
         const auto performanceMissing = NewMissing();
         auto performanceState = std::make_shared<Performance>();
         performance->wait = [performanceMissing]() -> std::string {
             if (*performanceMissing)
-                return "Not available in this version";
+                return "Not in this game version. Check for an update";
             if (!gamethread::Running())
                 return NoHook;
             return {};
@@ -215,7 +215,7 @@ namespace tpdm::pages
         auto& logs = AddTab(page, "Logs");
 
         auto* world = JobButton("settings.debug.world", "Log Current World",
-            "Writes the world to the log.", [] {
+            "Writes the world to the log", [] {
                 PostJob([] {
                     const auto world = engine::World();
                     log::Info("current world: {}", world ? engine::FullName(world) : "none");
@@ -232,7 +232,7 @@ namespace tpdm::pages
         };
         // Names the game screens that are built right now, so a screen can be found to change it.
         auto* widgets = JobButton("settings.debug.widgets", "Log Game Widgets",
-            "Writes game screens to the log.",
+            "Writes game screens to the log",
             [] {
                 PostJob([] {
                     const auto userWidget = engine::FindClass("UserWidget");
@@ -254,7 +254,7 @@ namespace tpdm::pages
 
         // Names what the loaded level holds, so things in the world can be found to mark or change them.
         auto* actors = JobButton("settings.debug.actors", "Log Level Actors",
-            "Writes level actors to the log.", [] {
+            "Writes level actors to the log", [] {
                 PostJob([] {
                     const auto level = engine::FindClass("Level");
                     std::map<std::string, int> counts;

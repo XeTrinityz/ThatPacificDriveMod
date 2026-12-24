@@ -309,7 +309,7 @@ namespace tpdm::pages::picker
     void AddTab(catalog::Page& page, std::vector<Button*> kits)
     {
         using ui::icons::Icon;
-        shelf = catalog::Make<Browser>("items.add", "Add", "Every item the game hands out.");
+        shelf = catalog::Make<Browser>("items.add", "Add", "Every item the game hands out");
         for (size_t i = 0; i < std::size(Categories); ++i)
             shelf->categories.push_back({Categories[i], Glyphs[i], Tones[i]});
         shelf->primary = {"Add",
@@ -317,13 +317,13 @@ namespace tpdm::pages::picker
                 const Item& item = entries[entry.key - 1];
                 return Give(item.archetype, item.name, to->Index(), count == browse::Max ? 0 : count);
             },
-            10, "", "Goes where Add To says. Max is a stack.", true};
+            10, "", "Goes where Add To says. Max is a stack", true};
         shelf->art = [](uint64_t key, xt::ui::icons::Image& image) {
             return ready && key >= 1 && key <= entries.size() && ui::icons::Art(entries[key - 1].icon, image);
         };
 
         // Labels are saved, so new ones go on the end.
-        to = catalog::Make<Choice>("items.add.to", "Add To", "Where added items go.",
+        to = catalog::Make<Choice>("items.add.to", "Add To", "Where added items go",
             std::vector<std::string>{"Backpack", "Trunk", "Garage Locker", "At Your Feet"});
         // A setting for adding, not a change to the game, so Turn Everything Off and the on counts leave it alone.
         to->preference = true;

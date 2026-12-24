@@ -352,7 +352,7 @@ namespace tpdm::pages::finish
 
     std::vector<Feature*> Rows()
     {
-        return {FinishToggle("car.looks.norust", "No Rust", "Clears the rust off every part.", true, Icon::Repair),
-            FinishToggle("car.looks.baremetal", "Paint Bare Metal", "Bare steel takes its part's paint.", false, Icon::Brush)};
+        return {FinishToggle("car.looks.norust", "No Rust", "Clears the rust off every part", true, Icon::Repair),
+            FinishToggle("car.looks.baremetal", "Paint Bare Metal", "Bare steel takes its part's paint", false, Icon::Brush)};
     }
 }

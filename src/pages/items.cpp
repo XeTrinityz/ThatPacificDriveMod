@@ -491,22 +491,22 @@ namespace tpdm::pages
         };
         picker::AddTab(page,
             {
-                WithIcon(ownKit("items.kits.tools", "Add Basic Tools", "Prybar, scrapper, flashlight and more.",
+                WithIcon(ownKit("items.kits.tools", "Add Basic Tools", "Prybar, scrapper, flashlight and more",
                              "Gives you the game's basic tools, without the fuel can. They stay in your save.", &GiveBasicTools),
                     Icon::Tools),
-                WithIcon(kit("items.kits.harvest", "Add Harvesting Tools", "Gives you the harvesting tools.",
+                WithIcon(kit("items.kits.harvest", "Add Harvesting Tools", "Gives you the harvesting tools",
                              "Gives you the game's harvesting tools. They stay in your save.",
                              "DbgActEvt_GiveHarvesterTools_Execute"),
                     Icon::Harvest),
-                WithIcon(ownKit("items.kits.pile", "Add Resources to Locker", "Every crafting resource, in a locker.",
+                WithIcon(ownKit("items.kits.pile", "Add Resources to Locker", "Every crafting resource, in a locker",
                              "Puts every crafting resource in the Expanded Locker next to your first Locker, or the first "
                              "Locker without one. It stays in your save.",
                              &GiveResourcePile),
                     Icon::Storage),
-                WithIcon(kit("items.kits.parts", "Add Spare Parts to Car", "Puts spare car parts in the car.",
+                WithIcon(kit("items.kits.parts", "Add Spare Parts to Car", "Puts spare car parts in the car",
                              "Puts spare car parts in the car. They stay in your save.", "DbgActEvt_GiveSparePartsToCar_Execute"),
                     Icon::Trunk),
-                WithIcon(kit("items.kits.resources", "Add Basic Resources to Car", "Basic crafting resources, in the car.",
+                WithIcon(kit("items.kits.resources", "Add Basic Resources to Car", "Basic crafting resources, in the car",
                              "Puts basic crafting resources in the car. They stay in your save.",
                              "DbgActEvt_GiveBasicResourcesToCar_Execute"),
                     Icon::Scrap),
@@ -517,7 +517,7 @@ namespace tpdm::pages
         // The game's own debug switch, a cheat variable the console won't set in this build. At 2 the player
         // always counts as having enough of every input.
         auto* free = Make<Toggle>("items.crafting.free", "Free Crafting",
-            "Crafting and research cost nothing.");
+            "Crafting and research cost nothing");
         const auto freeMissing = NewMissing();
         auto switched = std::make_shared<Switched>();
         Lock(*free, freeMissing);
@@ -548,28 +548,28 @@ namespace tpdm::pages
         Add(tab, "Rules",
             {
                 free,
-                WithIcon(Crafting("items.crafting.recipes", "All Recipes", "Every recipe shows at the stations.",
+                WithIcon(Crafting("items.crafting.recipes", "All Recipes", "Every recipe shows at the stations",
                              "AllRecipesUnlocked"),
                     Icon::Blueprint),
                 WithIcon(Crafting("items.crafting.tier", "Ignore Station Tier",
-                             "Crafts above your station's tier.", "IgnoreCraftTier"),
+                             "Crafts above your station's tier", "IgnoreCraftTier"),
                     Icon::Bench),
                 WithIcon(Crafting("items.crafting.upgrades", "Ignore Required Upgrades",
-                             "Crafts without the upgrades it needs.", "IgnorePrereqUpgrades"),
+                             "Crafts without the upgrades it needs", "IgnorePrereqUpgrades"),
                     Icon::Garage),
             }).Look("hammer", "amber");
 
-        auto* repair = TuningSlider("items.stations.repair", "Repair Station Power", "Heals more each visit, and faster.",
+        auto* repair = TuningSlider("items.stations.repair", "Repair Station Power", "Heals more each visit, and faster",
             100.0f, 1000.0f, 50.0f, RepairTags);
-        auto* charger = TuningSlider("items.stations.charger", "Battery Charger Power", "Holds and gives more charge.", 100.0f,
+        auto* charger = TuningSlider("items.stations.charger", "Battery Charger Power", "Holds and gives more charge", 100.0f,
             1000.0f, 50.0f, ChargerTags);
-        auto* shredder = TuningToggle("items.stations.shredder", "Fast Part Shredder", "Hands out what it breaks down at once.",
+        auto* shredder = TuningToggle("items.stations.shredder", "Fast Part Shredder", "Hands out what it breaks down at once",
             ShredderTimes, 0.05f);
-        auto* paint = TuningToggle("items.stations.paint", "Always Refund Paint", "Shredded painted parts give the paint.",
+        auto* paint = TuningToggle("items.stations.paint", "Always Refund Paint", "Shredded painted parts give the paint",
             PaintRefund, 1000.0f);
-        auto* inputs = TuningSlider("items.stations.inputs", "Converter Cost", "How much a converter takes per item.", 10.0f,
+        auto* inputs = TuningSlider("items.stations.inputs", "Converter Cost", "How much a converter takes per item", 10.0f,
             100.0f, 10.0f, ConverterInputs);
-        auto* endless = Make<Toggle>("items.stations.endless", "Endless Converters", "Zone converters never run dry.");
+        auto* endless = Make<Toggle>("items.stations.endless", "Infinite Converters", "Zone converters never run dry");
         const auto endlessMissing = NewMissing();
         Lock(*endless, endlessMissing);
         endless->tick = [endless, endlessMissing] {
@@ -606,13 +606,13 @@ namespace tpdm::pages
     std::vector<Feature*> UnlockRows()
     {
         using ui::icons::Icon;
-        auto* research = PostButton("items.crafting.research", "Research Everything", "Researches every recipe and upgrade.",
+        auto* research = PostButton("items.crafting.research", "Research Everything", "Researches every recipe and upgrade",
             &game::HasInventoryManager, &ResearchAll);
         research->confirm = "Researches every recipe and upgrade. In the garage it also builds every garage upgrade in "
                             "place. This stays in your save.";
 
         // The anti-theft gloves and backpack are among them, and with those nothing can steal from you.
-        auto* gear = PostButton("items.unlocks.equipment", "Unlock All Equipment", "Every suit, armor, glove and backpack.",
+        auto* gear = PostButton("items.unlocks.equipment", "Unlock All Equipment", "Every suit, armor, glove and backpack",
             &game::HasCharacterManager, &UnlockEquipment);
         gear->confirm = "Unlocks every suit, armor, glove, boot and backpack, and you wear the best of each. This stays "
                         "in your save.";

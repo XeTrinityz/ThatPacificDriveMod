@@ -327,7 +327,7 @@ namespace tpdm::pages::carparts
                     entry.key = number << 32 | low;
                     entry.name = part.name;
                     entry.detail = fitted ? Describe(read) : std::string{};
-                    entry.about = std::format("{} {}.", fitted ? "Fitted in" : "Fits", read.name);
+                    entry.about = std::format("{} {}", fitted ? "Fitted in" : "Fits", read.name);
                     entry.tags = read.name;
                     entry.category = read.group;
                     entry.group = read.name;
@@ -571,10 +571,10 @@ namespace tpdm::pages::carparts
         // Before the first frame. The rows More hands out, each for whichever fitted part is selected.
         void MakeRows()
         {
-            repairRow = NewJobButton("car.parts.repair", "Repair", "Back to full health.",
+            repairRow = NewJobButton("car.parts.repair", "Repair", "Back to full health",
                 [] { PostJob([slot = Selected()] { Heal(slot.tag, slot.kind, -1); }); });
             repairRow->block = [] { return Selected().health >= 0.995f ? std::string("Good as new") : std::string{}; };
-            healthRow = std::make_unique<TextField>("car.parts.health", "Health %", "Type a number from 1 to 100.",
+            healthRow = std::make_unique<TextField>("car.parts.health", "Health %", "Type a number from 1 to 100",
                 [] { return std::format("{:.0f}", Selected().health * 100); },
                 [](std::string text) {
                     while (!text.empty() && (text.back() == '%' || text.back() == ' '))
@@ -587,7 +587,7 @@ namespace tpdm::pages::carparts
                             Heal(slot.tag, slot.kind, fraction);
                         });
                 });
-            flatRow = std::make_unique<Toggle>("car.parts.flat", "Flat Tire", "Whether the tire is flat.");
+            flatRow = std::make_unique<Toggle>("car.parts.flat", "Flat Tire", "Whether the tire is flat");
             flatRow->saved = false;
             flatRow->changed = [] {
                 PostJob([slot = Selected(), on = flatRow->On()] {
@@ -596,7 +596,7 @@ namespace tpdm::pages::carparts
                     });
                 });
             };
-            cureRow = NewJobButton("car.parts.cure", "Cure Status Effects", "Fixes what's wrong with it.", [] {
+            cureRow = NewJobButton("car.parts.cure", "Cure Status Effects", "Fixes what's wrong with it", [] {
                 PostJob([slot = Selected()] {
                     InSlot(slot.tag, slot.kind, [](ue::UObject*, ue::UObject* part) {
                         log::Info("parts: cured {} effect(s) on {}", CureEffects(part), inventory::Name(KindOf(part)));
@@ -654,12 +654,12 @@ namespace tpdm::pages::carparts
     void AddTab(catalog::Page& page)
     {
         MakeRows();
-        shelf = catalog::Make<Browser>("car.parts", "Parts", "Every part, under each slot it fits.");
+        shelf = catalog::Make<Browser>("car.parts", "Parts", "Every part, under each slot it fits");
         for (size_t i = 0; i < std::size(Groups); ++i)
             shelf->categories.push_back({Groups[i], GroupGlyphs[i], GroupTones[i]});
         shelf->states = {"Fitted", "Not Fitted"};
-        shelf->primary = {"Fit", &FitEntry, 1, std::format("Fits a new one in this slot. {}", Gone), "Fits a new one in its slot."};
-        shelf->secondary = {"Remove", &RemoveEntry, 1, std::format("Takes the part out. {}", Gone), "Takes the part out."};
+        shelf->primary = {"Fit", &FitEntry, 1, std::format("Fits a new one in this slot. {}", Gone), "Fits a new one in its slot"};
+        shelf->secondary = {"Remove", &RemoveEntry, 1, std::format("Takes the part out. {}", Gone), "Takes the part out"};
         // Never locks. It's asked for the selected entry, which is the one to mark on the car.
         shelf->more = &More;
         shelf->art = [](uint64_t key, xt::ui::icons::Image& image) {

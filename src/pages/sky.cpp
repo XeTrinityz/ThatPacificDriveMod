@@ -105,7 +105,7 @@ namespace tpdm::pages::sky
             ULONGLONG nextLook = 0;
         };
 
-        // The Set Time options, every half hour.
+        // The Set Time of Day options, every half hour.
         constexpr int Steps = 48;
 
         std::string StepName(int step)
@@ -143,17 +143,17 @@ namespace tpdm::pages::sky
 
         // The keys are settings.toml keys, so they're never renamed.
         constexpr std::array Weathers{
-            Weather{"clear", "Clear Skies", "No rain, fog or storm.", "DbgActEvt_Force Clear Event_Execute", nullptr},
-            Weather{"lightrain", "Light Rain", "A light shower.", "DbgActEvt_Force Event: Rain Light_Execute",
+            Weather{"clear", "Clear Skies", "No rain, fog or storm", "DbgActEvt_Force Clear Event_Execute", nullptr},
+            Weather{"lightrain", "Light Rain", "A light shower", "DbgActEvt_Force Event: Rain Light_Execute",
                 "WEV_Rain_Light_C"},
-            Weather{"heavyrain", "Heavy Rain", "A downpour.", "DbgActEvt_Force Event: Rain Heavy_Execute",
+            Weather{"heavyrain", "Heavy Rain", "A downpour", "DbgActEvt_Force Event: Rain Heavy_Execute",
                 "WEV_Rain_Heavy_C"},
-            Weather{"lightfog", "Light Fog", "A thin haze.", "DbgActEvt_Force Event: Fog Light_Execute", "WEV_Fog_Light_C"},
-            Weather{"thickfog", "Thick Fog", "Fog you can barely see through.", "DbgActEvt_Force Event: Fog Medium_Execute",
+            Weather{"lightfog", "Light Fog", "A thin haze", "DbgActEvt_Force Event: Fog Light_Execute", "WEV_Fog_Light_C"},
+            Weather{"thickfog", "Thick Fog", "Fog you can barely see through", "DbgActEvt_Force Event: Fog Medium_Execute",
                 "WEV_Fog_Medium_C"},
-            Weather{"storm", "Thunderstorm", "Rain, wind and lightning.", "DbgActEvt_Force Event: Storm_Execute",
+            Weather{"storm", "Thunderstorm", "Rain, wind and lightning", "DbgActEvt_Force Event: Storm_Execute",
                 "WEV_Storm_C"},
-            Weather{"darkness", "Darkness", "The sky goes dark.", "DbgActEvt_Force Event: Dark Heavy_Execute",
+            Weather{"darkness", "Darkness", "The sky goes dark", "DbgActEvt_Force Event: Dark Heavy_Execute",
                 "WEV_Darkness_Heavy_C"},
         };
         constexpr int CustomIndex = static_cast<int>(Weathers.size());
@@ -342,7 +342,7 @@ namespace tpdm::pages::sky
     void AddWeatherTab(catalog::Page& page)
     {
         auto& tab = catalog::AddTab(page, "Weather");
-        auto* now = catalog::Make<Readout>("world.weather.now", "Current Weather", "How strong the weather is right now.", [] {
+        auto* now = catalog::Make<Readout>("world.weather.now", "Current Weather", "How strong the weather is right now", [] {
             const auto manager = game::TimeOfDay();
             return manager ? DescribeWeather(manager) : std::string{};
         });
@@ -366,12 +366,12 @@ namespace tpdm::pages::sky
             float WeatherOverride::*field;
         };
         constexpr Part parts[]{
-            {"rain", "Rain", "How hard it rains.", &WeatherOverride::rain},
-            {"fog", "Fog", "How thick the fog is.", &WeatherOverride::fog},
-            {"wind", "Wind", "How strong the wind blows.", &WeatherOverride::wind},
-            {"darkness", "Darkness", "How dark the sky gets.", &WeatherOverride::darkness},
-            {"storm", "Storm", "How strong the Zone storm looks.", &WeatherOverride::zoneStorm},
-            {"acid", "Acid Rain", "How much of the rain is acid.", &WeatherOverride::acid},
+            {"rain", "Rain", "How hard it rains", &WeatherOverride::rain},
+            {"fog", "Fog", "How thick the fog is", &WeatherOverride::fog},
+            {"wind", "Wind", "How strong the wind blows", &WeatherOverride::wind},
+            {"darkness", "Darkness", "How dark the sky gets", &WeatherOverride::darkness},
+            {"storm", "Storm", "How strong the Zone storm looks", &WeatherOverride::zoneStorm},
+            {"acid", "Acid Rain", "How much of the rain is acid", &WeatherOverride::acid},
         };
         std::vector<std::pair<Slider*, float WeatherOverride::*>> amounts;
         std::vector<Feature*> options;
@@ -382,7 +382,7 @@ namespace tpdm::pages::sky
             amounts.emplace_back(amount, part.field);
             options.push_back(amount);
         }
-        auto* custom = WeatherRow("custom", "Custom", "Your own mix, set in its options.", CustomIndex, nullptr,
+        auto* custom = WeatherRow("custom", "Custom", "Your own mix, set in its options", CustomIndex, nullptr,
             [amounts](ue::FName name) {
                 auto values = MakeOverride(nullptr, name);
                 if (values)
@@ -402,14 +402,14 @@ namespace tpdm::pages::sky
     void AddTimeTab(catalog::Page& page)
     {
         auto& tab = catalog::AddTab(page, "Time");
-        auto* now = catalog::Make<Readout>("world.time.now", "Game Time", "The time of day right now.", [] {
+        auto* now = catalog::Make<Readout>("world.time.now", "Time of Day", "The time of day right now", [] {
             const auto manager = game::TimeOfDay();
             const auto face = manager ? ReadFace(manager) : std::nullopt;
             return face ? face->full : std::string{};
         });
         Lock(*now, nullptr, &game::HasTimeOfDay);
 
-        auto* speed = catalog::Make<Choice>("world.time.clock", "Clock Speed", "How fast the time of day moves.",
+        auto* speed = catalog::Make<Choice>("world.time.clock", "Clock Speed", "How fast the time of day moves",
             std::vector<std::string>{"Stopped", "Half", "Normal", "2x", "5x", "10x", "30x", "60x"}, NormalRate);
         static_assert(Rates.size() == 8);
         const auto speedMissing = NewMissing();
@@ -473,7 +473,7 @@ namespace tpdm::pages::sky
         std::vector<std::string> times;
         for (int step = 0; step < Steps; ++step)
             times.push_back(StepName(step));
-        auto* set = catalog::Make<Choice>("world.time.set", "Set Time", "Moves the clock to the time shown.", times, Steps / 2);
+        auto* set = catalog::Make<Choice>("world.time.set", "Set Time of Day", "Moves the clock to the time shown", times, Steps / 2);
         const auto setMissing = NewMissing();
         Lock(*set, setMissing, &game::HasTimeOfDay);
         set->run = [set, setMissing] {
@@ -492,21 +492,21 @@ namespace tpdm::pages::sky
         Reporting(*set);
         set->icon = Icon::Timer;
 
-        auto* dawn = TimeAction("world.time.dawn", "Dawn", "Jumps the clock to dawn.", "DbgActEvt_Set ToD Dawn_Execute");
-        auto* noon = TimeAction("world.time.noon", "Noon", "Jumps the clock to noon.", "DbgActEvt_Set ToD Noon_Execute");
-        auto* sunset = TimeAction("world.time.sunset", "Sunset", "Jumps the clock to sunset.", "DbgActEvt_Set Tod Sunset_Execute");
+        auto* dawn = TimeAction("world.time.dawn", "Dawn", "Jumps the clock to dawn", "DbgActEvt_Set ToD Dawn_Execute");
+        auto* noon = TimeAction("world.time.noon", "Noon", "Jumps the clock to noon", "DbgActEvt_Set ToD Noon_Execute");
+        auto* sunset = TimeAction("world.time.sunset", "Sunset", "Jumps the clock to sunset", "DbgActEvt_Set Tod Sunset_Execute");
         auto* midnight =
-            TimeAction("world.time.midnight", "Midnight", "Jumps the clock to midnight.", "DbgActEvt_Set ToD Midnight_Execute");
-        auto* later = TimeAction("world.time.later", "One Hour Forward", "Moves the clock one hour forward.",
+            TimeAction("world.time.midnight", "Midnight", "Jumps the clock to midnight", "DbgActEvt_Set ToD Midnight_Execute");
+        auto* later = TimeAction("world.time.later", "Skip an Hour", "Moves the clock one hour forward",
             "DbgActEvt_ToD AddTime1Hour_Execute");
-        auto* earlier = TimeAction("world.time.earlier", "One Hour Back", "Moves the clock one hour back.",
+        auto* earlier = TimeAction("world.time.earlier", "Go Back an Hour", "Moves the clock one hour back",
             "DbgActEvt_ToD SubtractTime1Hour_Execute");
         for (auto* jump : {dawn, noon, sunset, midnight})
             jump->icon = Icon::Clock;
         later->icon = Icon::TimeShift;
         earlier->icon = Icon::TimeShift;
 
-        catalog::Add(tab, "Time", now, {speed, set}).Look("clock", "amber");
+        catalog::Add(tab, "Time", now, {speed, set}).Look("clock", "blue");
         catalog::Add(tab, "Jump To", {dawn, noon, sunset, midnight, later, earlier}).Look("sun", "purple");
     }
 }

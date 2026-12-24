@@ -303,7 +303,7 @@ namespace tpdm::pages::handling
         // Held every tick, since the game sets the graph again whenever its settings apply. The graph outlives the car,
         // so turning it off puts back what the settings ask for even with no car.
         const auto powerMissing = NewMissing();
-        auto* power = Make<Slider>("car.car.power", "Engine Power", "How hard the engine pulls.", 25.0f, 500.0f, 25.0f,
+        auto* power = Make<Slider>("car.car.power", "Engine Power", "How hard the engine pulls", 25.0f, 500.0f, 25.0f,
             100.0f, "%");
         Lock(*power, powerMissing, &game::HasCarManager);
         auto tuned = std::make_shared<engine::Weak>();
@@ -334,23 +334,23 @@ namespace tpdm::pages::handling
         };
 
         const auto speedMissing = NewMissing();
-        auto* speed = Make<Slider>("car.handling.speed", "Top Speed", "How fast the car can go.", 50.0f, 300.0f, 10.0f,
+        auto* speed = Make<Slider>("car.handling.speed", "Top Speed", "How fast the car can go", 50.0f, 300.0f, 10.0f,
             100.0f, "%");
         Lock(*speed, speedMissing, &game::HasCarManager);
         auto stretched = std::make_shared<Stretched>();
         speed->tick = [speed, speedMissing, stretched] { KeepStretch(*stretched, speedMissing, speed->Value() / 100.0f); };
         speed->restore = [stretched] { DropStretch(*stretched); };
-        auto* grip = ProfileSlider("car.handling.grip", "Grip", "How well the tires hold the road.", 25.0f, 500.0f, 25.0f,
+        auto* grip = ProfileSlider("car.handling.grip", "Grip", "How well the tires hold the road", 25.0f, 500.0f, 25.0f,
             {{"Setup", "TireFriction"}, {"Setup", "LateralForceMultiplier"}});
-        auto* steer = ProfileSlider("car.handling.steering", "Steering", "How far the front wheels turn.", 50.0f, 200.0f,
+        auto* steer = ProfileSlider("car.handling.steering", "Steering", "How far the front wheels turn", 50.0f, 200.0f,
             10.0f, {{"Setup", "MaxSteerAngle"}});
-        auto* brakes = ProfileSlider("car.handling.brakes", "Brakes", "How hard the car stops.", 25.0f, 500.0f, 25.0f,
+        auto* brakes = ProfileSlider("car.handling.brakes", "Brakes", "How hard the car stops", 25.0f, 500.0f, 25.0f,
             {{"Brakes", "MaxBrakeForce"}});
-        auto* roll = ProfileSlider("car.handling.roll", "Roll Stability", "How much the car leans in turns.", 0.0f, 500.0f,
+        auto* roll = ProfileSlider("car.handling.roll", "Roll Stability", "How much the car leans in turns", 0.0f, 500.0f,
             25.0f, {{"Setup", "AntiRoll"}});
 
         const auto springMissing = NewMissing();
-        auto* springs = Make<Slider>("car.handling.suspension", "Suspension", "How stiff the springs are.", 25.0f, 400.0f,
+        auto* springs = Make<Slider>("car.handling.suspension", "Suspension", "How stiff the springs are", 25.0f, 400.0f,
             25.0f, 100.0f, "%");
         Lock(*springs, springMissing, &game::HasCar);
         springs->tick = [springs, springMissing] {

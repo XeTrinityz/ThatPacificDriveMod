@@ -89,26 +89,26 @@ namespace tpdm::pages::builds
         constexpr Build Builds[] = {
             // The common pick: the big tank and battery in the back, storage and a turbine on the sides with the Lazarus
             // Device, and the big storage and tank on the roof.
-            {"car.car.best", "Fit Best Build", "The toughest part in every slot.", Armored, Powered, Reinforced, AllTerrain,
+            {"car.car.best", "Fit Best Build", "The toughest part in every slot", Armored, Powered, Reinforced, AllTerrain,
                 {Tank, BigBattery, Lazarus, SideStorage, Turbine, SideStorage, RoofStorage, Reservoir}},
             // Puncture-proof tyres are the only ones rated full on roads, and they never go flat. Long drives want fuel
             // and charge, so two turbines and the roof tank.
-            {"car.car.speed", "Fit Speed Build", "Best build on puncture-proof tires.", Armored, Powered, Reinforced,
+            {"car.car.speed", "Fit Speed Build", "Best build on puncture-proof tires", Armored, Powered, Reinforced,
                 "IA_Attach_Wheel_ResistFlat", {Tank, BigBattery, Turbine, SideStorage, Turbine, SideStorage, RoofStorage, Reservoir}},
             // Offroad tyres grip best off the road, in mud and in the rain. The Resource Radar finds loot out there.
-            {"car.car.handling", "Fit Handling Build", "Best build on offroad tires.", Armored, Powered, Reinforced,
+            {"car.car.handling", "Fit Handling Build", "Best build on offroad tires", Armored, Powered, Reinforced,
                 "IA_Attach_Wheel_Offroad", {Tank, BigBattery, Lazarus, SideStorage, Turbine, SideStorage, RoofStorage, Radar}},
             // A whole car of one resistance, bumpers included, since matching parts side by side resist more. Only
             // electricity has its own headlights. The racks match too. Insulated gets the battery that shrugs off
             // electricity and rods that charge from the lightning, Anticorrosive the tank and battery that can't leak,
             // and Lead-Plated solar panels and the Ion Shield against radiation.
-            {"car.car.insulated", "Fit Insulated Build", "Insulated parts against electricity.", "ElectricCar",
+            {"car.car.insulated", "Fit Insulated Build", "Insulated parts against electricity", "ElectricCar",
                 "IA_Attach_Body_Bumper_Resist_Electric", "IA_Attach_Headlight_ElectricResist", AllTerrain,
                 {Tank, LeakProofBattery, LightningRod, SideStorage, LightningRod, SideStorage, RoofStorage, RoofBattery}},
-            {"car.car.anticorrosive", "Fit Anticorrosive Build", "Anticorrosive parts against acid.", "AcidCar",
+            {"car.car.anticorrosive", "Fit Anticorrosive Build", "Anticorrosive parts against acid", "AcidCar",
                 "IA_Attach_Body_Bumper_Resist_Acid", Reinforced, AllTerrain,
                 {LeakProofTank, LeakProofBattery, Lazarus, SideStorage, Turbine, SideStorage, RoofStorage, Reservoir}},
-            {"car.car.leadplated", "Fit Lead-Plated Build", "Lead-plated parts against radiation.", "RadiationCar",
+            {"car.car.leadplated", "Fit Lead-Plated Build", "Lead-plated parts against radiation", "RadiationCar",
                 "IA_Attach_Body_Bumper_Resist_Radiation", Reinforced, AllTerrain,
                 {Tank, BigBattery, Solar, SideStorage, Solar, SideStorage, RoofStorage, IonShield}},
         };
@@ -327,7 +327,7 @@ namespace tpdm::pages::builds
                 *next = now + 1000;
                 *trunk = TrunkStacks();
             });
-            auto* row = JobButton("car.car.default", "Fit Default Build", "The car as a new game starts it.",
+            auto* row = JobButton("car.car.default", "Fit Default Build", "The car as a new game starts it",
                 [missing] { PostJob([missing] { FitDefault(missing); }); });
             row->block = Also(NeedsGame(missing, +[] { return game::HasCarManager() && game::HasInventoryManager(); }),
                 [trunk] { return *trunk > 0 ? std::string("Empty the trunk first") : std::string{}; });

@@ -8,9 +8,9 @@ The menu runs on [xtkit](https://github.com/XeTrinityz/xtkit), the kit my mods s
 
 The menu has a page for each part of the game.
 
-- Player: Invincibility, no fall, storm or radiation damage, health regen, movement speed, jump height, kick strength and noclip. The Tools tab has unbreakable tools, tool power, vacuum reach, harvest yield and instant scanning. The Camera tab has a free camera, Hide HUD and third person.
+- Player: Invincibility, no fall, storm or radiation damage, health regeneration, move speed, jump height, kick strength and noclip. The Tools tab has unbreakable tools, tool power, vacuum reach, harvest yield and instant scanning. The Camera tab has a free camera, Hide HUD and third person.
 - Car: Infinite fuel and battery, an unbreakable car, repair and refuel. The Parts tab lists every slot with its part and health, to repair, remove or swap, plus builds that fit a full set. Upgrades and handling have their own tabs, the Looks tab has paint and decals, and the Cosmetics tab fits any cosmetic.
-- Teleport: Go to the crosshair or your map pin, to the nearest anchor, exit, gateway, loot or building, or to a spot you saved. Bring the car to you, go back to the garage, open a gateway and reveal the route map.
+- Travel: Go to the crosshair or your map pin, to the nearest anchor, exit, gateway, loot or building, or to a spot you saved. Bring the car to you, go back to the garage, open a gateway and reveal the route map.
 - World: Weather, time of day and clock speed. The Run tab has the storm timer, zone events, anomalies and radiation. The Progress tab has the main story, research, equipment, the logbook and expeditions.
 - Items: An inventory editor for the backpack, trunk, lockers and currencies. Add any item in the game. There are tabs for crafting and for stack, item and container sizes.
 - Settings: Layout, menu size and side, opacity, the open key and the controller options.

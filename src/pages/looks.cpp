@@ -635,10 +635,10 @@ namespace tpdm::pages::looks
         {
             auto& made = partRows[KeyOf(read.tag)];
             const auto tag = read.tag;
-            made.row = std::make_unique<Readout>(IdOf("part", tag), read.name, "Its paint and decal.", std::function<std::string()>{});
-            made.paint = PaletteChoice(IdOf("paint", tag), "Paint", "Paints this part.", Paints,
+            made.row = std::make_unique<Readout>(IdOf("part", tag), read.name, "Its paint and decal", std::function<std::string()>{});
+            made.paint = PaletteChoice(IdOf("paint", tag), "Paint", "Paints this part", Paints,
                 [tag](size_t index) { PaintPart(tag, false, index); });
-            made.decal = PaletteChoice(IdOf("decal", tag), "Decal", "Puts a decal on this part.", Decals,
+            made.decal = PaletteChoice(IdOf("decal", tag), "Decal", "Puts a decal on this part", Decals,
                 [tag](size_t index) { PaintPart(tag, true, index); });
             return made;
         }
@@ -687,13 +687,13 @@ namespace tpdm::pages::looks
         auto& tab = catalog::AddTab(page, "Looks");
 
         const auto paintMissing = NewMissing();
-        auto* paint = Make<Choice>("car.looks.paint", "Body Paint", "Paints the chassis and body panels.", Labels(Paints));
+        auto* paint = Make<Choice>("car.looks.paint", "Body Paint", "Paints the chassis and body panels", Labels(Paints));
         paint->saved = false;
         Lock(*paint, paintMissing, &game::HasCarManager);
         paint->run = [paint] { PostJob([index = static_cast<size_t>(paint->Index())] { PaintBody(false, index); }); };
         Reporting(*paint);
 
-        auto* decal = Make<Choice>("car.looks.decal", "Body Decal", "A decal on the chassis and body.",
+        auto* decal = Make<Choice>("car.looks.decal", "Body Decal", "A decal on the chassis and body",
             Labels(Decals));
         decal->saved = false;
         Lock(*decal, paintMissing, &game::HasCarManager);
@@ -701,10 +701,10 @@ namespace tpdm::pages::looks
         Reporting(*decal);
 
         // The game's own reset, back to light blue with the wood panel on the body and bare metal on the rest.
-        auto* reset = ActionButton("car.looks.reset", "Stock Colours", "Back to the colours the car came with.",
+        auto* reset = ActionButton("car.looks.reset", "Stock Colours", "Back to the colours the car came with",
             &game::CarManager, &game::HasCarManager, "ResetCarColors");
 
-        auto* station = PostButton("car.looks.station", "Add All Cosmetics", "Every cosmetic to the Detailing Station.",
+        auto* station = PostButton("car.looks.station", "Add All Cosmetics", "Every cosmetic to the Detailing Station",
             &game::HasInventoryManager, &FillDetailingStation);
         station->confirm = "Puts every cosmetic you don't own yet in the Detailing Station. Ones you have are skipped. This "
                            "stays in your save.";
@@ -718,7 +718,7 @@ namespace tpdm::pages::looks
         Add(tab, "Finish", {finishRows[0], finishRows[1]}).Look("spray-can", "amber");
         tab.more = &Sections;
 
-        shelf = Make<Browser>("car.cosmetics", "Cosmetics", "Every cosmetic, by where it fits.");
+        shelf = Make<Browser>("car.cosmetics", "Cosmetics", "Every cosmetic, by where it fits");
         for (const auto& slot : CosmeticSlots)
             shelf->categories.push_back({slot.label, slot.glyph, "cyan"});
         shelf->states = {"Fitted", "Not Fitted"};
@@ -730,7 +730,7 @@ namespace tpdm::pages::looks
                 const char* why = FitCosmetic(fit->tag, fit->kind);
                 return why ? browse::Outcome(why, true) : browse::Outcome();
             },
-            1, "", "Puts it on. What was there is gone."};
+            1, "", "Puts it on. What was there is gone"};
         shelf->secondary = {"Remove",
             [](const browse::Entry& entry, int) -> browse::Outcome {
                 const auto fit = FitFor(entry.key);
@@ -742,7 +742,7 @@ namespace tpdm::pages::looks
                 const char* why = FitCosmetic(fit->tag, nullptr);
                 return why ? browse::Outcome(why, true) : browse::Outcome();
             },
-            1, "", "Takes it off."};
+            1, "", "Takes it off"};
         shelf->art = [](uint64_t key, xt::ui::icons::Image& image) {
             const auto fit = FitFor(key);
             return fit && ui::icons::Art(fit->icon, image);

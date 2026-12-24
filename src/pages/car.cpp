@@ -159,29 +159,29 @@ namespace tpdm::pages
         constexpr const char* RackIcon = "/Game/UI/Icons/00_Item_Icons/Car_Parts/MISC/";
 
         const Upgrade Upgrades[] = {
-            {"roof_f", "Front Roof Rack", "A rack on the front of the roof.", L"Car.Equip.Attachments.RoofFront_Rack",
+            {"roof_f", "Front Roof Rack", "A rack on the front of the roof", L"Car.Equip.Attachments.RoofFront_Rack",
                 "IA_CarUpgrade_Roof", "ROOF-RACK"},
-            {"roof_r", "Rear Roof Rack", "A rack on the back of the roof.", L"Car.Equip.Attachments.RoofBack_Rack",
+            {"roof_r", "Rear Roof Rack", "A rack on the back of the roof", L"Car.Equip.Attachments.RoofBack_Rack",
                 "IA_CarUpgrade_Roof", "ROOF-RACK"},
-            {"side_lf", "Front Left Side Rack", "The front rack by the left window.", L"Car.Equip.Attachments.LeftRearWindowFront_Rack",
+            {"side_lf", "Front Left Side Rack", "The front rack by the left window", L"Car.Equip.Attachments.LeftRearWindowFront_Rack",
                 "IA_CarUpgrade_Side_Single", "WINDOW-RACK"},
-            {"side_lr", "Rear Left Side Rack", "The back rack by the left window.", L"Car.Equip.Attachments.LeftRearWindowBack_Rack",
+            {"side_lr", "Rear Left Side Rack", "The back rack by the left window", L"Car.Equip.Attachments.LeftRearWindowBack_Rack",
                 "IA_CarUpgrade_Side_Single", "WINDOW-RACK"},
-            {"side_rf", "Front Right Side Rack", "The front rack by the right window.", L"Car.Equip.Attachments.RightRearWindowFront_Rack",
+            {"side_rf", "Front Right Side Rack", "The front rack by the right window", L"Car.Equip.Attachments.RightRearWindowFront_Rack",
                 "IA_CarUpgrade_Side_Single", "WINDOW-RACK"},
-            {"side_rr", "Rear Right Side Rack", "The back rack by the right window.", L"Car.Equip.Attachments.RightRearWindowBack_Rack",
+            {"side_rr", "Rear Right Side Rack", "The back rack by the right window", L"Car.Equip.Attachments.RightRearWindowBack_Rack",
                 "IA_CarUpgrade_Side_Single", "WINDOW-RACK"},
-            {"seat_l", "Left Seat Rack", "A rack on the left back seat.", L"Car.Equip.Attachments.BackSeatLeft_Rack",
+            {"seat_l", "Left Seat Rack", "A rack on the left back seat", L"Car.Equip.Attachments.BackSeatLeft_Rack",
                 "IA_CarUpgrade_Backseat", "BACKSEAT-RACK"},
-            {"seat_r", "Right Seat Rack", "A rack on the right back seat.", L"Car.Equip.Attachments.BackSeatRight_Rack",
+            {"seat_r", "Right Seat Rack", "A rack on the right back seat", L"Car.Equip.Attachments.BackSeatRight_Rack",
                 "IA_CarUpgrade_Backseat", "BACKSEAT-RACK"},
-            {"trunk2", "A Trunk in the Trunk", "More room in the trunk.", L"Car.Equip.Internal.InventoryStorageTierTwo", nullptr,
+            {"trunk2", "A Trunk in the Trunk", "More room in the trunk", L"Car.Equip.Internal.InventoryStorageTierTwo", nullptr,
                 "/Game/UI/Icons/00_Item_Icons/Car_Parts/STORAGE/TRUNK-T2", "UpgradeCarStorageTrunk", 2, StockTrunk, StockTrunkItem,
                 TrunkTiers},
-            {"trunk3", "Augmented Trunk Storage", "The most room in the trunk.", L"Car.Equip.Internal.InventoryStorageTierThree",
+            {"trunk3", "Augmented Trunk Storage", "The most room in the trunk", L"Car.Equip.Internal.InventoryStorageTierThree",
                 nullptr, "/Game/UI/Icons/00_Item_Icons/Car_Parts/STORAGE/TRUNK-T3", "UpgradeCarStorageTrunk", 3, StockTrunk,
                 StockTrunkItem, TrunkTiers},
-            {"bench", "Mobile Workbench", "A crafting bench in the trunk.", L"Car.Equip.Internal.Crafting_TierTwo", nullptr,
+            {"bench", "Mobile Workbench", "A crafting bench in the trunk", L"Car.Equip.Internal.Crafting_TierTwo", nullptr,
                 "/Game/UI/Icons/00_Item_Icons/Car_Parts/MISC/BENCH-T1", "UpgradeCarCraftingBench", 2, L"Car.Equip.Internal.Crafting",
                 "ItemArchetype /Game/Gameplay/Inventory/Items/Car/Crafting/Crafting_Trunk_Basic_01/IA_Trunk_Crafting_Basic.IA_Trunk_Crafting_Basic",
                 BenchTiers},
@@ -419,7 +419,7 @@ namespace tpdm::pages
             const auto& upgrade = Upgrades[index];
             carrying[index] = -1;
             auto* row = JobButton(std::string("car.upgrades.") + upgrade.key + "_remove", "Remove",
-                IsRack(index) ? "Takes it off, with the part it holds." : "Puts the stock one back.",
+                IsRack(index) ? "Takes it off, with the part it holds" : "Puts the stock one back",
                 [missing, index] { PostJob([missing, index] { RemoveUpgrade(missing, index); }); });
             row->block = [index]() -> std::string {
                 if (fitted[index] <= 0)
@@ -494,13 +494,13 @@ namespace tpdm::pages
     {
         using namespace catalog;
         using ui::icons::Icon;
-        auto* go = PostButton("car.car.goto", "Go to Car", "Puts you by the driver's door.", &game::HasCar, &GoToCar);
-        auto* bring = PostButton("car.car.bring", "Bring Car Here", "Parks the car in front of you.", &game::HasCar,
+        auto* go = PostButton("car.car.goto", "Go to Car", "Puts you by the driver's door", &game::HasCar, &GoToCar);
+        auto* bring = PostButton("car.car.bring", "Bring Car Here", "Parks the car in front of you", &game::HasCar,
             &BringCarHere);
-        auto* unflip = ActionButton("car.car.unflip", "Flip Car Upright", "Puts the car back on its wheels.", &game::Controller,
+        auto* unflip = ActionButton("car.car.unflip", "Flip Car Upright", "Puts the car back on its wheels", &game::Controller,
             &game::HasController, "DbgActEvt_Debug Unflip Car_Execute");
 
-        auto* mark = Make<Toggle>("world.markers.car", "Mark Car", "Marks the car when you're away.");
+        auto* mark = Make<Toggle>("world.markers.car", "Mark Car", "Marks the car when you're away");
         Lock(*mark);
         world::AddSource([mark] { return mark->On(); }, [](std::vector<world::Marker>& markers) {
             const auto where = [](ue::UObject* actor) { return actor ? travel::LocationOf(actor) : std::optional<ue::FVector>{}; };
@@ -520,21 +520,21 @@ namespace tpdm::pages
         mark->icon = Icon::MarkCar;
         Add(tab, "You and the Car",
             {
-                WithIcon(Action("car.car.into", "Enter Car", "Puts you in the driver's seat.",
+                WithIcon(Action("car.car.into", "Enter Car", "Puts you in the driver's seat",
                              "DbgActEvt_Teleport Player into Car_Execute"),
                     Icon::EnterCar),
-                WithIcon(Action("car.car.out", "Exit Car", "Puts you outside the car.",
+                WithIcon(Action("car.car.out", "Exit Car", "Puts you outside the car",
                              "DbgActEvt_Teleport Player out of car_Execute"),
                     Icon::ExitCar),
                 go,
                 bring,
-                WithIcon(Action("car.car.crosshair", "Bring Car to Crosshair", "Moves the car to where you're looking.",
+                WithIcon(Action("car.car.crosshair", "Bring Car to Crosshair", "Moves the car to where you're looking",
                              "DbgActEvt_Teleport Car To CrossHair_Execute"),
                     Icon::Car),
             }).Look("car", "blue");
         Add(tab, "Other",
             {
-                WithIcon(Action("car.car.fuelcan", "Bring Fuel Can", "Moves the fuel can to you.",
+                WithIcon(Action("car.car.fuelcan", "Bring Fuel Can", "Moves the fuel can to you",
                              "DbgActEvt_Teleport Fuel Can_Execute"),
                     Icon::FuelCan),
                 unflip,
@@ -554,21 +554,21 @@ namespace tpdm::pages
         handling::AddTab(page);
         looks::AddTab(page);
 
-        auto* fuel = InfiniteToggle("car.car.fuel", "Infinite Fuel", "The tank never drains.", "ScriptEnableInfiniteGas",
+        auto* fuel = InfiniteToggle("car.car.fuel", "Infinite Fuel", "The tank never drains", "ScriptEnableInfiniteGas",
             L"WB.Modifiers.Car.FuelConsumeMultiplier");
-        auto* battery = InfiniteToggle("car.car.battery", "Infinite Battery", "The battery never drains.",
+        auto* battery = InfiniteToggle("car.car.battery", "Infinite Battery", "The battery never drains",
             "ScriptEnableInfiniteBattery", L"WB.Modifiers.Car.BatteryConsumeMultiplier");
 
         // The game's own car invulnerability flag, which its debug action only sets. Held every tick, since the
         // manager's TemporaryProtect turns it off again when its delay runs out.
-        auto* armor = FlagToggle("car.car.armor", "Unbreakable Car", "Nothing damages the car or its parts.",
+        auto* armor = FlagToggle("car.car.armor", "Unbreakable Car", "Nothing damages the car or its parts",
             &game::CarManager, &game::HasCarManager, Manager, "IsInvunerable");
 
         // A full repair: part health back to full, then every curable status effect on an installed part,
         // like a flat tyre or cracked glass. Quirks and upgrade resistances aren't curable, so they stay. The parts
         // listed are the ones fitted now, read while the row has focus.
         const auto repairMissing = NewMissing();
-        auto* repair = Make<Choice>("car.car.repair", "Repair", "Fixes one part, or all of them.",
+        auto* repair = Make<Choice>("car.car.repair", "Repair", "Fixes one part, or all of them",
             std::vector<std::string>{"All Parts"});
         repair->saved = false;
         Lock(*repair, repairMissing, &game::HasCarManager);
@@ -591,16 +591,16 @@ namespace tpdm::pages
         Reporting(*repair);
 
         auto* ailments = FlagToggle("car.car.ailments", "No Car Status Effects",
-            "No new flat tires, leaks or the like.",
+            "No new flat tires, leaks or the like",
             &game::StatusEffectManager, &game::HasStatusEffectManager, "BP_StatusEffectManager_C", "DEBUG_ImmunizeCarSEs");
-        auto* refill = PostButton("car.car.refill", "Refuel and Recharge", "Fills every fuel tank and battery.",
+        auto* refill = PostButton("car.car.refill", "Refuel and Recharge", "Fills every fuel tank and battery",
             &game::HasCarManager, &FillUp);
 
         ticker::WhileMenuOpen(&WatchUpgrades);
         std::vector<Button*> upgrade;
         for (size_t i = 0; i < UpgradeCount; ++i)
             upgrade.push_back(UpgradeButton(i));
-        auto* fitAll = PostButton("car.upgrades.fitall", "Fit All Upgrades", "Every rack, the top trunk and the bench.",
+        auto* fitAll = PostButton("car.upgrades.fitall", "Fit All Upgrades", "Every rack, the top trunk and the bench",
             &game::HasCarManager, &FitAll);
         fitAll->wait = Also(fitAll->wait, [] {
             for (size_t i = 0; i < UpgradeCount; ++i)
@@ -611,7 +611,7 @@ namespace tpdm::pages
         fitAll->confirm = "Fits every rack, Augmented Trunk Storage and the Mobile Workbench that your car doesn't have yet. "
                           "This stays in your save.";
         fitAll->icon = Icon::Car;
-        auto* removeAll = PostButton("car.upgrades.removeall", "Remove All Upgrades", "Takes every upgrade off the car.",
+        auto* removeAll = PostButton("car.upgrades.removeall", "Remove All Upgrades", "Takes every upgrade off the car",
             &game::HasCarManager, &RemoveAll);
         removeAll->wait = Also(removeAll->wait, [] {
             for (size_t i = 0; i < UpgradeCount; ++i)

@@ -329,7 +329,7 @@ namespace tpdm::pages
                 options.emplace_back("Full");
             for (int i = 1; i <= rows; ++i)
                 options.push_back(std::format("{}+ {} Row{}", corners ? "Full " : "", i, i > 1 ? "s" : ""));
-            auto* row = catalog::Make<Choice>(id, label, corners ? "Opens the corners, then adds rows." : "Adds rows below the grid.",
+            auto* row = catalog::Make<Choice>(id, label, corners ? "Opens the corners, then adds rows" : "Adds rows below the grid",
                 std::move(options));
             const auto missing = NewMissing();
             Lock(*row, missing, &game::HasInventoryManager);
@@ -355,7 +355,7 @@ namespace tpdm::pages
         auto& tab = AddTab(page, "Storage");
 
         const auto stacksMissing = NewMissing();
-        auto* stacks = Make<Slider>("items.inventory.stacks", "Stack Size", "How many items fit in one stack.", 1.0f, 10.0f,
+        auto* stacks = Make<Slider>("items.inventory.stacks", "Stack Size", "How many items fit in one stack", 1.0f, 10.0f,
             1.0f, 1.0f, "x");
         Lock(*stacks, stacksMissing);
         auto stacksHeld = std::make_shared<Stacks>();
@@ -363,7 +363,7 @@ namespace tpdm::pages
         stacks->restore = [stacksHeld] { DropStacks(*stacksHeld); };
 
         const auto sizeMissing = NewMissing();
-        auto* size = Make<Choice>("items.inventory.size", "Item Size", "How much room items take up.",
+        auto* size = Make<Choice>("items.inventory.size", "Item Size", "How much room items take up",
             std::vector<std::string>{"Normal", "Compact", "Tiny"});
         Lock(*size, sizeMissing);
         auto sizesHeld = std::make_shared<Sizes>();
@@ -378,7 +378,7 @@ namespace tpdm::pages
 
         static constexpr const wchar_t* UseTimes[] = {L"WB.Tuning.InventoryUseTime.Default", L"WB.Tuning.InventoryUseTime.Food",
             L"WB.Tuning.InventoryUseTime.FoodLarge", L"WB.Tuning.InventoryUseTime.MedPack"};
-        auto* use = TuningSlider("items.inventory.use", "Item Use Time", "How long eating or a medkit takes.", 10.0f, 100.0f,
+        auto* use = TuningSlider("items.inventory.use", "Item Use Time", "How long eating or a medkit takes", 10.0f, 100.0f,
             10.0f, UseTimes);
         use->icon = Icon::Heal;
 

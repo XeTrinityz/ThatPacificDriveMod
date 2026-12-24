@@ -65,7 +65,7 @@ namespace tpdm::pages::spots
         const auto key = [id](std::string_view what) { return std::format("teleport.saved.{}{}", what, id); };
         auto& made = rows.emplace_back();
         const auto missing = NewMissing();
-        made.go = NewJobButton(key("spot"), spot.name, "Takes you, or your car, back here.", [this, id, missing] {
+        made.go = NewJobButton(key("spot"), spot.name, "Takes you, or your car, back here", [this, id, missing] {
             if (const auto entry = Find(id))
                 PostJob([go = go, missing, spot = entry->spot] { go(missing, spot); });
         });
@@ -82,17 +82,17 @@ namespace tpdm::pages::spots
         };
         made.go->icon = Icon::Save;
 
-        made.rename = std::make_unique<TextField>(key("rename"), "Rename", "Gives the spot a new name.",
+        made.rename = std::make_unique<TextField>(key("rename"), "Rename", "Gives the spot a new name",
             [this, id] {
                 const auto entry = Find(id);
                 return entry ? entry->spot.name : std::string{};
             },
             [this, id](std::string name) { Rename(id, std::move(name)); });
-        made.up = NewJobButton(key("up"), "Move Up", "Earlier in its map's list.", [this, id] { Move(id, -1); });
+        made.up = NewJobButton(key("up"), "Move Up", "Earlier in its map's list", [this, id] { Move(id, -1); });
         made.up->block = [this, id] { return Neighbour(id, -1) < 0 ? "Already first" : std::string{}; };
-        made.down = NewJobButton(key("down"), "Move Down", "Later in its map's list.", [this, id] { Move(id, 1); });
+        made.down = NewJobButton(key("down"), "Move Down", "Later in its map's list", [this, id] { Move(id, 1); });
         made.down->block = [this, id] { return Neighbour(id, 1) < 0 ? "Already last" : std::string{}; };
-        made.remove = NewJobButton(key("delete"), "Delete", "Forgets the spot.", [this, id] { Remove(id); });
+        made.remove = NewJobButton(key("delete"), "Delete", "Forgets the spot", [this, id] { Remove(id); });
         made.remove->confirm = std::format("{} goes from your saved spots for good.", spot.name);
         made.go->options = {made.rename.get(), made.up.get(), made.down.get(), made.remove.get()};
 

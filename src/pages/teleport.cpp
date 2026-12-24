@@ -78,30 +78,30 @@ namespace tpdm::pages
         // In the order of Kind. An actor counts as the nearest of its classes in the list, so a trader isn't also a
         // station.
         const Place Places[] = {
-            {"teleport.zone.anchor", "Anchor", "The nearest anchor still out there.", "BP_Spawn_Anchor_Base_01_C",
+            {"teleport.zone.anchor", "Anchor", "The nearest anchor still out there", "BP_Spawn_Anchor_Base_01_C",
                 Icon::Anchor, "BP_Spawn_Anchor_Base_01_C", "AnchorRemoved", false},
-            {"teleport.zone.exit", "Exit", "The nearest open road out.", "BP_LevelTransition_EnterExit_C", Icon::Exit,
+            {"teleport.zone.exit", "Exit", "The nearest open road out", "BP_LevelTransition_EnterExit_C", Icon::Exit,
                 "BP_LevelTransition_EnterExit_C", "ExitActive", true},
-            {"teleport.zone.gateway", "Gateway", "The nearest open gateway.", "BP_LevelTransition_ExitPortal_C",
+            {"teleport.zone.gateway", "Gateway", "The nearest open gateway", "BP_LevelTransition_ExitPortal_C",
                 Icon::Gateway, "BP_LevelTransition_ExitPortal_C", "DataBlock_IsActive", true},
-            {"teleport.boons.stop", "Service Stop", "A repair, charge or full service stop.", "BP_Boon_Shelter_Base_C",
+            {"teleport.boons.stop", "Service Stop", "A repair, charge or full service stop", "BP_Boon_Shelter_Base_C",
                 Icon::Stop, nullptr, nullptr, false, true},
-            {"teleport.boons.heart", "Beating Heart", "The nearest healing boon.", "BP_Boon_Healer_C", Icon::Healer},
-            {"teleport.boons.pacemaker", "Pacemaker", "The nearest charging boon.", "BP_Boon_Charging_C", Icon::Charger},
-            {"teleport.stations.trader", "Trader", "The nearest Zone trader.", "BP_ZoneTrader_C", Icon::Trader},
-            {"teleport.stations.gas", "Gas Pumps", "The nearest pumps to fill up at.", "BP_WorldStation_GasIsland_C",
+            {"teleport.boons.heart", "Beating Heart", "The nearest healing boon", "BP_Boon_Healer_C", Icon::Healer},
+            {"teleport.boons.pacemaker", "Pacemaker", "The nearest charging boon", "BP_Boon_Charging_C", Icon::Charger},
+            {"teleport.stations.trader", "Trader", "The nearest Zone trader", "BP_ZoneTrader_C", Icon::Trader},
+            {"teleport.stations.gas", "Gas Pumps", "The nearest pumps to fill up at", "BP_WorldStation_GasIsland_C",
                 Icon::GasPump},
-            {"teleport.stations.bench", "Crafting Bench", "The nearest roadside crafting bench.",
+            {"teleport.stations.bench", "Crafting Bench", "The nearest roadside crafting bench",
                 "BP_WorldStation_CraftingBench_C", Icon::Craft},
-            {"teleport.stations.transmuter", "Transmuter", "The nearest resource converter.",
+            {"teleport.stations.transmuter", "Transmuter", "The nearest resource converter",
                 "BP_Spawn_Resource_Converter_Small_C", Icon::Scrap},
-            {"teleport.stations.dumpster", "Friendly Dumpster", "The nearest friendly dumpster.",
+            {"teleport.stations.dumpster", "Friendly Dumpster", "The nearest friendly dumpster",
                 "BP_WorldStation_FriendlyDumpster_C", Icon::Dumpster},
-            {"teleport.stations.vending", "Vending Machine", "The nearest decoration vending machine.",
+            {"teleport.stations.vending", "Vending Machine", "The nearest decoration vending machine",
                 "BP_WorldStation_DecoVend_C", Icon::Brush},
-            {"teleport.loot.chest", "Storm Chest", "The nearest unopened storm chest.", "BP_Lootable_StormChest_C",
+            {"teleport.loot.chest", "Storm Chest", "The nearest unopened storm chest", "BP_Lootable_StormChest_C",
                 Icon::StormChest, "BP_Lootable_Base_C", "DataBlock_WasOpened", false},
-            {"teleport.loot.box", "Mystery Box", "The nearest mystery box.", "BP_WorldItem_MysteryBox_C", Icon::Star},
+            {"teleport.loot.box", "Mystery Box", "The nearest mystery box", "BP_WorldItem_MysteryBox_C", Icon::Star},
         };
         static_assert(std::size(Places) == Kinds);
 
@@ -119,7 +119,7 @@ namespace tpdm::pages
             bool building = true;
         };
 
-        constexpr const char* Outside = "Puts you outside the nearest one.";
+        constexpr const char* Outside = "Puts you outside the nearest one";
 
         enum Mark : size_t
         {
@@ -153,7 +153,7 @@ namespace tpdm::pages
             {"teleport.buildings.power", "Power Station", Outside, "BUILDING-Swamp-Power-Station", Icon::PowerStation},
             {"teleport.buildings.gas", "Gas Station", Outside, "BUILDING-Gas-Station", Icon::GasStation},
             {"teleport.buildings.train", "Train Car", Outside, "BUILDING-Train-Car", Icon::TrainCar},
-            {"teleport.loot.tape", "Tape", "The nearest tape on the map.", "Map-Tape", Icon::MapTape, false},
+            {"teleport.loot.tape", "Tape", "The nearest tape on the map", "Map-Tape", Icon::MapTape, false},
         };
         static_assert(std::size(Landmarks) == Marks);
 
@@ -677,7 +677,7 @@ namespace tpdm::pages
                 if (const float metres = scan.marks[mark]; metres >= 0)
                     add(LandmarkKey + mark, Landmarks[mark].label, Landmarks[mark].help, mark == Tape ? Loot : Buildings, metres);
             for (auto& station : stations::List())
-                add(StationKey + station.id, std::move(station.name), "A station in the garage.", Garage, station.metres);
+                add(StationKey + station.id, std::move(station.name), "A station in the garage", Garage, station.metres);
             return list;
         }
 
@@ -702,15 +702,15 @@ namespace tpdm::pages
                 missing = NewMissing();
             stationMissing = NewMissing();
 
-            auto* places = catalog::Make<Browser>("teleport.nearby", "Nearby", "The nearest of each place in this map.");
+            auto* places = catalog::Make<Browser>("teleport.nearby", "Nearby", "The nearest of each place in this map");
             places->categories = {{"Anchors and Exits", "beacon", "amber"}, {"Loot", "crate", "emerald"},
                 {"Stops and Stations", "fuel", "cyan"}, {"Buildings", "cabin", "purple"}, {"Garage", "wrench", "blue"}};
             places->columns = {{"Distance", " m", Distance}};
             places->primary = {"Go",
                 [](const browse::Entry& entry, int) { return Heard([key = entry.key] { GoToEntry(key); }); }, 1, "",
-                "Takes you, or your car, there."};
+                "Takes you, or your car, there"};
             places->lock = [](const browse::Entry& entry) {
-                return *MissingFor(entry.key) ? std::string("Not available in this version") : std::string{};
+                return *MissingFor(entry.key) ? std::string("Not in this game version. Check for an update") : std::string{};
             };
             places->art = [](uint64_t key, xt::ui::icons::Image& image) { return ui::icons::Art(IconFor(key), image); };
             catalog::AddBrowser(page, "Nearby", places);
@@ -800,9 +800,9 @@ namespace tpdm::pages
     void AddTeleport()
     {
         using namespace catalog;
-        auto& page = AddPage("Teleport", "map-pin");
+        auto& page = AddPage("Travel", "map-pin");
         page.icon = Icon::Gateway;
-        auto& trips = AddTab(page, "Travel");
+        auto& trips = AddTab(page, "Quick");
         const auto* nearby = AddNearby(page);
         auto& saved = AddTab(page, "Saved");
         auto& car = AddTab(page, "Car");
@@ -814,52 +814,52 @@ namespace tpdm::pages
         SavedSpots().Load();
         saved.more = []() -> const std::vector<Section>& { return SavedSpots().Sections(); };
 
-        auto* aim = GoButton("teleport.travel.crosshair", "Crosshair", "Takes you, or your car, where you look.",
+        auto* aim = GoButton("teleport.travel.crosshair", "Go to Crosshair", "Takes you, or your car, where you look",
             &GoToAim, Icon::Crosshair);
         aim->wait = NeedsDistance(aim->wait, scan.aim, "Nothing under the crosshair");
         aim->value = [&scan] { return Distance(scan.aim); };
 
         // Always shown, so it says how to get a pin. The map screen keeps one.
-        auto* pin = GoButton("player.player.pin", "Map Pin", "Takes you, or your car, to the pin.", &GoToPin, Icon::Pin);
+        auto* pin = GoButton("player.player.pin", "Go to Map Pin", "Takes you, or your car, to the pin", &GoToPin, Icon::Pin);
         pin->wait = Also(pin->wait, [] { return game::HasWaypoint() ? std::string{} : "Put a pin on the map first"; });
         pin->value = [&scan] { return Distance(scan.pin); };
 
         // Undoing goes back to where the undo started, so a second press undoes the undo.
         const auto backMissing = NewMissing();
-        auto* back = JobButton("teleport.travel.back", "Undo Teleport", "Back to where you were before.",
+        auto* back = JobButton("teleport.travel.back", "Go Back", "Back to where you were before",
             [backMissing] { PostJob([backMissing] { GoToSpot(backMissing, Spot(Shared().backSpot)); }); });
         Lock(*back, backMissing);
         back->hidden = [&scan] { return scan.back < 0; };
         back->value = [&scan] { return Distance(scan.back); };
         back->icon = Icon::TimeShift;
 
-        auto* save = JobButton("teleport.saved.save", "Save This Spot", "Keeps where you stand, for good.",
+        auto* save = JobButton("teleport.saved.save", "Mark Spot", "Keeps where you stand, for good",
             [] { PostJob(&SaveHere); });
         Lock(*save);
         save->icon = Icon::Save;
 
         // The game takes a pin away as soon as you're near it, so one at your feet wouldn't stay.
-        auto* pinAim = GoButton("teleport.mark.pin", "Pin at Crosshair", "Puts your map pin where you look.", &PinAtAim,
+        auto* pinAim = GoButton("teleport.mark.pin", "Pin at Crosshair", "Puts your map pin where you look", &PinAtAim,
             Icon::Pin);
         pinAim->wait = Also(NeedsDistance(pinAim->wait, scan.aim, "Nothing under the crosshair"),
             [&scan] { return scan.aim * 100 < PinReach ? "Aim further than 10 m away" : std::string{}; });
 
         // What the map screen does, without its sound.
-        auto* clear = ActionButton("teleport.mark.clearpin", "Remove Map Pin", "Takes the pin off the map.", &game::Waypoint,
+        auto* clear = ActionButton("teleport.mark.clearpin", "Remove Map Pin", "Takes the pin off the map", &game::Waypoint,
             &game::HasPlayer, "K2_DestroyActor");
         clear->hidden = [] { return !game::HasWaypoint(); };
         clear->icon = Icon::Deny;
 
-        auto* exits = Make<Toggle>("world.markers.exits", "Mark Exits", "Marks roads out and gateways.");
-        auto* anchors = Make<Toggle>("world.markers.anchors", "Mark Anchors", "Marks every anchor still out there.");
+        auto* exits = Make<Toggle>("world.markers.exits", "Mark Exits", "Marks roads out and gateways");
+        auto* anchors = Make<Toggle>("world.markers.anchors", "Mark Anchors", "Marks every anchor still out there");
         exits->block = anchors->block = NeedsGame();
         exits->icon = Icon::Exit;
         anchors->icon = Icon::Anchor;
         MarkPlaces(exits, anchors);
 
-        Add(trips, "Go To", {aim, pin, back}).Look("crosshair", "blue");
+        Add(trips, "Go To", {aim, pin, back}).Look("compass", "emerald");
         Add(trips, "Map Pin", {pinAim, clear}).Look("map-pin", "rose");
-        Add(saved, "This Spot", {save}).Look("bookmark", "emerald");
+        Add(saved, "This Spot", {save}).Look("pin", "blue");
         Add(trips, "Markers", {exits, anchors}).Look("eye", "amber");
         xt::markers::AddRows(trips, "world.markers.look").heading = "Marker Look";
     }

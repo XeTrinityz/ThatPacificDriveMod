@@ -336,18 +336,18 @@ namespace tpdm::pages
         auto& story = AddTab(page, "Progress");
 
         auto* events = FlagToggle("world.zone.events", "No Zone Events",
-            "No asteroid showers, waves or swarms.", &game::EventDirector,
+            "No asteroid showers, waves or swarms", &game::EventDirector,
             &game::HasEventDirector, "BP_GameplayEventDirector_C", "ForceNoEvents");
 
-        auto* save = ActionButton("world.zone.save", "Save Now", "Runs the game's autosave right away.", &game::AutoSave,
+        auto* save = ActionButton("world.zone.save", "Save Now", "Runs the game's autosave right away", &game::AutoSave,
             &game::HasAutoSave, "DbgActEvt_[Autosave] FORCE Trigger Autosave_Execute");
         save->confirm = "Runs the game's autosave now. Everything you changed so far is written to your save.";
 
         auto* calm = FlagToggle("world.zone.instability", "Freeze Instability",
-            "The storm that ends a run never starts.", &game::StormManager,
+            "The storm that ends a run never starts", &game::StormManager,
             &game::HasStormManager, "BP_StormManager_C", "NewInstabilityTimerActive", false);
 
-        auto* event = ActionChoice("world.zone.event", "Start Zone Event", "Starts the event shown.", &game::EventDirector,
+        auto* event = ActionChoice("world.zone.event", "Start Zone Event", "Starts the event shown", &game::EventDirector,
             &game::HasEventDirector,
             {
                 {"Random", "DbgActEvt_Force_New_Random_Event_Execute"},
@@ -366,7 +366,7 @@ namespace tpdm::pages
                 {"Anomaly Surge", "DbgActEvt_Force_Hazard_Spawn_Event_Execute"},
                 {"Bonus Loot Anchor", "DbgActEvt_Force_Bonus_Loot_Anchor_Execute"},
             });
-        auto* swarm = ActionChoice("world.zone.swarm", "Start Anomaly Swarm", "Sends the swarm shown at you.",
+        auto* swarm = ActionChoice("world.zone.swarm", "Start Anomaly Swarm", "Sends the swarm shown at you",
             &game::EventDirector, &game::HasEventDirector,
             {
                 {"Acid Leeches", "DbgActEvt_Troop_AcidLeech_Execute"},
@@ -383,7 +383,7 @@ namespace tpdm::pages
                 {"Pit", "DbgActEvt_StartPitEvent_Execute"},
                 {"Gas Squall", "DbgActEvt_StartGasSquall_Execute"},
             });
-        auto* spawn = ActionChoice("world.zone.spawn", "Spawn Anomaly", "Puts the anomaly shown near you.", &game::HazardManager,
+        auto* spawn = ActionChoice("world.zone.spawn", "Spawn Anomaly", "Puts the anomaly shown near you", &game::HazardManager,
             &game::HasHazardManager,
             {
                 {"Landmine", "DbgActEvt_SPAWN_LANDMINE_Execute"},
@@ -391,7 +391,7 @@ namespace tpdm::pages
                 {"Speed Boost", "DbgActEvt_SPAWN_SPEED_BOOST_Execute"},
                 {"Loot Creature", "DbgActEvt_Spawn_LootCreatureNearby_Execute"},
             });
-        auto* sight = ActionChoice("world.zone.sight", "Show Zone Sight", "Shows the sight or sound shown.",
+        auto* sight = ActionChoice("world.zone.sight", "Show Zone Sight", "Shows the sight or sound shown",
             &game::AmbienceManager, &game::HasAmbienceManager,
             {
                 {"Random", "DbgActEvt_ForceNewAmbientEvent_Execute"},
@@ -410,11 +410,11 @@ namespace tpdm::pages
         swarm->icon = Icon::Overlap;
         spawn->icon = Icon::Crosshair;
         sight->icon = Icon::Lens;
-        auto* stormNow = Make<Readout>("world.zone.storm", "Storm", "How long until the storm comes.", &StormStatus);
+        auto* stormNow = Make<Readout>("world.zone.storm", "Storm", "How long until the storm comes", &StormStatus);
         Lock(*stormNow, nullptr, &game::HasStormManager);
         const auto notOnRun = [] { return InGarage() ? std::string("Only on a run") : std::string{}; };
 
-        auto* pace = Make<Slider>("world.zone.pace", "Storm Timer Speed", "How fast the storm timer counts.",
+        auto* pace = Make<Slider>("world.zone.pace", "Storm Timer Speed", "How fast the storm timer counts",
             10.0f, 1000.0f, 10.0f, 100.0f, "%");
         Lock(*pace, nullptr, &game::HasStormManager);
         auto paced = std::make_shared<Paced>();
@@ -441,15 +441,15 @@ namespace tpdm::pages
         };
         pace->restore = [paced] { *paced = {}; };
 
-        auto* reset = ActionButton("world.zone.reset", "Reset Storm Timer", "Instability starts over from nothing.",
+        auto* reset = ActionButton("world.zone.reset", "Reset Storm Timer", "Instability starts over from nothing",
             &game::StormManager, &game::HasStormManager, "ClearInstability");
         reset->wait = Also(reset->wait, notOnRun);
-        auto* bring = ActionButton("world.zone.bring", "Start the Storm", "Brings the storm in right now.",
+        auto* bring = ActionButton("world.zone.bring", "Start the Storm", "Brings the storm in right now",
             &game::StormManager, &game::HasStormManager, "SpawnInstabilityStorm");
         bring->wait = Also(bring->wait, notOnRun);
 
         auto* air = Make<Toggle>("world.zone.radiation", "No Ambient Radiation",
-            "The map's air gives no radiation.");
+            "The map's air gives no radiation");
         const auto airMissing = NewMissing();
         Lock(*air, airMissing, &game::HasHazardManager);
         air->tick = [air, airMissing] {
@@ -473,7 +473,7 @@ namespace tpdm::pages
         Add(run, "Storm", stormNow, {calm, pace, reset, bring}).Look("storm", "rose");
         Add(run, "Events", {events, event}).Look("bolt", "amber");
         Add(run, "Radiation", {air}).Look("skull", "emerald");
-        auto* puffer = PostButton("world.zone.pufferfish", "Send Pufferfish Away", "It drops its loot and leaves.",
+        auto* puffer = PostButton("world.zone.pufferfish", "Send Pufferfish Away", "It drops its loot and leaves",
             &game::HasPlayer, &SendPufferfishAway);
         puffer->icon = Icon::Exit;
         Add(run, "Anomalies", {swarm, spawn, puffer}).Look("bug", "purple");
@@ -483,7 +483,7 @@ namespace tpdm::pages
         const auto needsStory = NeedsGame(storyMissing, &game::HasQuestManager);
         auto rows = std::make_shared<StoryRows>();
 
-        auto* storyNow = Make<Readout>("world.story.now", "Main Story", "What the story is waiting for.",
+        auto* storyNow = Make<Readout>("world.story.now", "Main Story", "What the story is waiting for",
             [storyMissing, rows] {
                 const auto now = ReadStory(storyMissing);
                 rows->asleep = now.asleep;
@@ -503,7 +503,7 @@ namespace tpdm::pages
         storyNow->block = needsStory;
 
         auto* finish = JobButton("world.story.finish", "Finish Current Task",
-            "Marks the current story task done.", [storyMissing] {
+            "Marks the current story task done", [storyMissing] {
                 PostJob([storyMissing] {
                     const auto now = ReadStory(storyMissing);
                     if (!now.task || !now.mission)
@@ -517,7 +517,7 @@ namespace tpdm::pages
         finish->block = Also(needsStory, [rows] { return rows->task ? std::string{} : "No open task right now"; });
 
         auto* next = JobButton("world.story.next", "Start Next Mission",
-            "Starts a mission that never began.",
+            "Starts a mission that never began",
             [storyMissing] {
                 PostJob([storyMissing] {
                     const auto now = ReadStory(storyMissing);
@@ -542,7 +542,7 @@ namespace tpdm::pages
         });
 
         auto* wake = JobButton("world.story.wake", "Resume Main Story",
-            "Gets a stuck main story going again.",
+            "Gets a stuck main story going again",
             [storyMissing] {
                 PostJob([storyMissing] {
                     const auto toggle = DormancySwitch();
@@ -573,15 +573,15 @@ namespace tpdm::pages
         wake->icon = Icon::Tape;
         Add(story, "Main Story", storyNow, {finish, next, wake}).Look("book", "blue");
 
-        auto* fill = PostButton("items.logbook.fill", "Complete Logbook", "Adds every entry, all marked as read.",
+        auto* fill = PostButton("items.logbook.fill", "Complete Logbook", "Adds every entry, all marked as read",
             &game::HasProgressionManager, &FillLogbook);
         fill->confirm = "Adds every logbook entry and marks them all as read. This stays in your save.";
         fill->icon = Icon::Logbook;
 
-        auto* chatter = ActionButton("world.story.chatter", "Skip Radio Chatter", "Ends the call or line playing now.",
+        auto* chatter = ActionButton("world.story.chatter", "Skip Radio Chatter", "Ends the call or line playing now",
             &game::Controller, &game::HasController, "DbgActEvt_Skip_Active_Dialogue_Execute");
         chatter->icon = Icon::Disc;
-        auto* tips = ActionButton("world.story.tips", "Reset Tutorial Pop-ups", "Shows the tutorial pop-ups again.",
+        auto* tips = ActionButton("world.story.tips", "Reset Tutorial Pop-ups", "Shows the tutorial pop-ups again",
             &game::NuxManager, &game::HasNuxManager, "DbgActEvt_Reset_NUX_Prompts_Execute");
         tips->icon = Icon::Book;
         story.sections.back().rows.push_back(chatter);
@@ -605,15 +605,15 @@ namespace tpdm::pages
             return expeditions->enabled ? std::string{} : std::string("Unlock expeditions first");
         };
         auto* unlockExpeditions = ActionButton("world.story.expeditions", "Unlock Expeditions",
-            "The runs the game opens after the story.", &game::ChartManager, &game::HasProgressionManager,
+            "The runs the game opens after the story", &game::ChartManager, &game::HasProgressionManager,
             "DbgActEvt_Enable Expeditions_Execute");
         unlockExpeditions->wait = Also(unlockExpeditions->wait,
             [expeditions] { return expeditions->enabled ? std::string("Already unlocked") : std::string{}; });
         unlockExpeditions->confirm = "Unlocks expeditions, the runs the game opens after the story. This stays in your save.";
-        auto* harder = ActionButton("world.story.harder", "Raise Expedition Difficulty", "The next expedition is a tier harder.",
+        auto* harder = ActionButton("world.story.harder", "Raise Expedition Difficulty", "The next expedition is a tier harder",
             &game::ProgressionManager, &game::HasProgressionManager, "DbgActEvt_IncrementExpeditionDifficulty_Execute");
         harder->wait = Also(harder->wait, needsExpeditions);
-        auto* easier = ActionButton("world.story.easier", "Lower Expedition Difficulty", "The next expedition is a tier easier.",
+        auto* easier = ActionButton("world.story.easier", "Lower Expedition Difficulty", "The next expedition is a tier easier",
             &game::ProgressionManager, &game::HasProgressionManager, "DbgActEvt_DecrementExpeditionDifficulty_Execute");
         easier->wait = Also(Also(easier->wait, needsExpeditions),
             [expeditions] { return expeditions->difficulty <= 1 ? std::string("Already the easiest") : std::string{}; });
