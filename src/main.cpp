@@ -8,6 +8,7 @@
 XT_MOD({
     .game = "Pacific Drive",
     .version = MOD_VERSION,
+    .download = "https://www.nexusmods.com/pacificdrive/mods/220",
     .pages = &tpdm::pages::Add,
     .settings = &tpdm::pages::AddSettings,
     .start = &tpdm::start::Start,
