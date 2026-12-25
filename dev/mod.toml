@@ -1,0 +1,17 @@
+# What xtkit's dev/pack.py puts in the release zip.
+name = "That Pacific Drive Mod"
+folder = "PenDriverPro/Binaries/Win64"
+exe = "PenDriverPro-Win64-Shipping.exe"
+install = '''
+That Pacific Drive Mod {version} for Pacific Drive (Steam)
+
+1. Copy the PenDriverPro folder from this zip into your Pacific Drive folder and let it merge.
+   You end up with winmm.dll next to PenDriverPro-Win64-Shipping.exe in PenDriverPro\Binaries\Win64,
+   and plugins\ThatPacificDriveMod.asi beside it.
+   If another mod already gave you an ASI loader, keep yours and copy only the plugins folder.
+2. Start the game. Press F1 to open the menu, or press both sticks in on a controller.
+
+Settings and logs are kept in plugins\ThatPacificDriveMod.
+To remove the mod, delete plugins\ThatPacificDriveMod.asi and the plugins\ThatPacificDriveMod folder.
+Delete winmm.dll too, unless another mod uses it.
+'''
